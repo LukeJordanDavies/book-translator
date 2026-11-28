@@ -9,6 +9,10 @@ import {
   type TranslationOptions,
 } from "./translationService.js";
 
+import {
+  getChapterContinuityContext,
+} from "./chapterContinuityService.js";
+
 const BATCH_SIZE = 3;
 
 export async function translateChapterBatch(
@@ -17,6 +21,13 @@ export async function translateChapterBatch(
   settings: TranslationOptions
 ) {
   const blocks = getChapterBlocks(bookId, chapterId);
+
+  const chapterContext =
+    getChapterContinuityContext(
+      bookId,
+      chapterId,
+      settings
+    );
 
   if (!blocks) {
     throw new Error("CHAPTER_NOT_FOUND");
@@ -55,7 +66,8 @@ export async function translateChapterBatch(
       block.html,
       settings,
       previousContext,
-      bookId
+      bookId,
+      chapterContext
     );
 
     saveTranslation(

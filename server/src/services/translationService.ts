@@ -48,6 +48,7 @@ interface TranslateTextInput {
   settings: TranslationOptions;
   previousContext?: string;
   glossaryEntries?: GlossaryEntry[];
+  chapterContext?: string;
 }
 
 export async function translateText({
@@ -55,6 +56,7 @@ export async function translateText({
   settings,
   previousContext,
   glossaryEntries = [],
+  chapterContext,
 }: TranslateTextInput): Promise<string> {
   const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
@@ -146,7 +148,9 @@ Glossary rules:
     model: "gpt-6-luna",
     instructions: [
       instructions,
-      getTranslationStyleGuidance(settings.style),
+      getTranslationStyleGuidance(
+        settings.style
+      ),
       getDialogueTranslationGuidance(
         text,
         settings.style
@@ -154,10 +158,19 @@ Glossary rules:
     ]
       .filter(Boolean)
       .join("\n\n"),
+
     input:
+      (
+        chapterContext
+          ? `Earlier chapter context ` +
+            `(reference only):\n\n` +
+            `${chapterContext}\n\n`
+          : ""
+      ) +
       `${context}` +
       `${glossaryContext}` +
       `Passage to translate:\n\n${text}`,
+
     store: false,
   });
 
@@ -175,7 +188,8 @@ export async function translateFormattedText(
   html: string,
   settings: TranslationOptions,
   previousContext?: string,
-  bookId?: number
+  bookId?: number,
+  chapterContext?: string
 ): Promise<{
   translatedText: string;
   translatedHtml: string;
@@ -307,6 +321,7 @@ export async function translateFormattedText(
               ? runningContext || undefined
               : undefined,
           glossaryEntries: relevantGlossaryEntries,
+          chapterContext,
         }),
       expectedTags,
       {
