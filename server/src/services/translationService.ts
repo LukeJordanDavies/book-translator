@@ -1,45 +1,14 @@
 import OpenAI from "openai";
-import {
-  prepareFormattedText,
-  restoreFormattedHtml,
-} from "./formattingService.js";
-
-import {
-  splitTextIntoSegments,
-  joinTextSegments,
-  type TextSegment,
-} from "./textSegmentationService.js";
-
-import {
-  EmptyTranslationError,
-  retryTranslationOutput,
-} from "./translationRetryService.js";
-
-import {
-  glossaryRepository,
-  type GlossaryEntry,
-} from "../database/glossaryRepository.js";
-
-import {
-  formatGlossaryForPrompt,
-} from "./glossaryContextService.js";
-
-import {
-  getTranslationStyleGuidance,
-} from "./translationStylePrompt.js";
-
-import {
-  improveLiterarySegments,
-} from "./literarySegmentationService.js";
-
-import {
-  getDialogueTranslationGuidance,
-} from "./dialogueTranslationPrompt.js";
-
-import {
-  selectConsistencyGlossaryEntries,
-  getCharacterPlaceGuidance,
-} from "./characterPlaceConsistencyService.js";
+import {prepareFormattedText, restoreFormattedHtml,} from "./formattingService.js";
+import {splitTextIntoSegments, joinTextSegments, type TextSegment,} from "./textSegmentationService.js";
+import {EmptyTranslationError, retryTranslationOutput,} from "./translationRetryService.js";
+import {glossaryRepository, type GlossaryEntry,} from "../database/glossaryRepository.js";
+import {formatGlossaryForPrompt,} from "./glossaryContextService.js";
+import {getTranslationStyleGuidance,} from "./translationStylePrompt.js";
+import {improveLiterarySegments,} from "./literarySegmentationService.js";
+import {getDialogueTranslationGuidance,} from "./dialogueTranslationPrompt.js";
+import {selectConsistencyGlossaryEntries, getCharacterPlaceGuidance,} from "./characterPlaceConsistencyService.js";
+import {selectTranslationContext,} from "./translationContextSelectionService.js";
 
 export interface TranslationOptions {
   targetLanguage: string;
@@ -148,6 +117,14 @@ Glossary rules:
   const glossaryContext =
   formatGlossaryForPrompt(glossaryEntries);
 
+  const selectedContext = selectTranslationContext({
+    passageText: text,
+    recentContext: context,
+    chapterContext: chapterContext ?? "",
+    glossaryEntries,
+    enabled: settings.contextMode === "previous",
+  });
+
   const response = await client.responses.create({
     model: "gpt-6-luna",
     instructions: [
@@ -171,13 +148,17 @@ Glossary rules:
 
     input:
       (
-        chapterContext
+        selectedContext.chapterContext
           ? `Earlier chapter context ` +
             `(reference only):\n\n` +
-            `${chapterContext}\n\n`
+            `${selectedContext.chapterContext}\n\n`
           : ""
       ) +
-      `${context}` +
+      (
+        selectedContext.recentContext
+          ? `${selectedContext.recentContext}\n\n`
+          : ""
+      ) +
       `${glossaryContext}` +
       `Passage to translate:\n\n${text}`,
 
