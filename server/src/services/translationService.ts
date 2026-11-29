@@ -21,7 +21,6 @@ import {
 } from "../database/glossaryRepository.js";
 
 import {
-  selectRelevantGlossaryEntries,
   formatGlossaryForPrompt,
 } from "./glossaryContextService.js";
 
@@ -36,6 +35,11 @@ import {
 import {
   getDialogueTranslationGuidance,
 } from "./dialogueTranslationPrompt.js";
+
+import {
+  selectConsistencyGlossaryEntries,
+  getCharacterPlaceGuidance,
+} from "./characterPlaceConsistencyService.js";
 
 export interface TranslationOptions {
   targetLanguage: string;
@@ -148,12 +152,18 @@ Glossary rules:
     model: "gpt-6-luna",
     instructions: [
       instructions,
+
       getTranslationStyleGuidance(
         settings.style
       ),
+
       getDialogueTranslationGuidance(
         text,
         settings.style
+      ),
+
+      getCharacterPlaceGuidance(
+        glossaryEntries
       ),
     ]
       .filter(Boolean)
@@ -208,12 +218,22 @@ export async function translateFormattedText(
   // Select only terms that appear in this block.
   // Formatting markers are ignored during matching.
   const relevantGlossaryEntries =
-    selectRelevantGlossaryEntries(
+    selectConsistencyGlossaryEntries(
       prepared.text,
-      glossaryEntries
+      glossaryEntries,
+      {
+        previousContext:
+          settings.contextMode === "previous"
+            ? previousContext
+            : undefined,
+
+        chapterContext:
+          settings.contextMode === "previous"
+            ? chapterContext
+            : undefined,
+      }
     );
 
-  
   const originalSegments = splitTextIntoSegments(
     prepared.text,
     3000
