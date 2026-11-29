@@ -28,6 +28,7 @@ function emptyCounts(): Record<
     possible_addition: 0,
     repeated_translation: 0,
     number_mismatch: 0,
+    cross_chapter_inconsistency: 0,
   };
 }
 
@@ -208,3 +209,36 @@ test("changes the snapshot when content counts change", () => {
     after.snapshotId
   );
 });
+
+test(
+  "cross-chapter warnings do not block export",
+  () => {
+    const report = makeReport({
+      totalIssues: 1,
+      issueCounts: {
+        ...emptyCounts(),
+        cross_chapter_inconsistency: 1,
+      },
+    });
+
+    const result = buildExportReadiness(
+      report
+    );
+
+    assert.equal(
+      result.status,
+      "ready_with_warnings"
+    );
+
+    assert.equal(
+      result.canProceed,
+      true
+    );
+
+    assert.equal(
+      result.warningCount,
+      1
+    );
+  }
+);
+

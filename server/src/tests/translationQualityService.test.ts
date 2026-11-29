@@ -276,3 +276,74 @@ test("rejects a nonexistent book", () => {
     connection.close();
   }
 });
+
+
+test(
+  "reports a glossary variation across chapters",
+  () => {
+    const connection = createTestDatabase();
+
+    try {
+      // The existing fixture uses an
+      // alternative translation in Chapter One.
+      // Add a second chapter using the
+      // preferred glossary translation.
+      connection.exec(`
+        INSERT INTO chapters
+          (id, book_id, title, position)
+        VALUES
+          (6, 15, 'Chapter Two', 2);
+
+        INSERT INTO content_blocks
+          (
+            id, chapter_id, type,
+            position, text, html
+          )
+        VALUES
+          (
+            104, 6, 'paragraph', 1,
+            'They crossed The Silver Vale.',
+            'They crossed The Silver Vale.'
+          );
+
+        INSERT INTO translations
+          (
+            id, block_id, target_language,
+            style, context_mode,
+            translated_text, translated_html
+          )
+        VALUES
+          (
+            4, 104, 'French',
+            'literary', 'previous',
+            'Ils traversèrent le Val Argenté.',
+            'Ils traversèrent le Val Argenté.'
+          );
+      `);
+
+      const report = getBookQualityReport(
+        connection,
+        15,
+        settings
+      );
+
+      assert.equal(
+        report.issueCounts
+          .cross_chapter_inconsistency,
+        1
+      );
+
+      assert.ok(
+        report.issues.some(
+          (issue) =>
+            issue.blockId === 101 &&
+            issue.kind ===
+              "cross_chapter_inconsistency"
+        )
+      );
+    } finally {
+      connection.close();
+    }
+  }
+);
+

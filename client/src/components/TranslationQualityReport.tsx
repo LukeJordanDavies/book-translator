@@ -19,7 +19,8 @@ type IssueKind =
   | "possible_omission"
   | "possible_addition"
   | "repeated_translation"
-  | "number_mismatch";
+  | "number_mismatch"
+  | "cross_chapter_inconsistency";
 
 interface QualityIssue {
   issueId: string;
@@ -85,6 +86,9 @@ const ISSUE_LABELS: Record<
 
   number_mismatch:
     "Numbers differ",
+
+  cross_chapter_inconsistency:
+    "Cross-chapter inconsistency",
 };
 
 async function getApiError(

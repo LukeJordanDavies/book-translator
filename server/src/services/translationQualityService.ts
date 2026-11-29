@@ -7,6 +7,7 @@ import {selectRelevantGlossaryEntries,} from "./glossaryContextService.js";
 import { createHash } from "node:crypto";
 import type {TranslationOptions,} from "./translationService.js";
 import {reviewTranslatedContent,} from "./translationContentReviewService.js";
+import {findBookWideConsistencyIssues,} from "./bookWideConsistencyService.js";
 
 export const MAX_REPORTED_ISSUES = 100;
 
@@ -20,7 +21,8 @@ export type QualityIssueKind =
   | "possible_omission"
   | "possible_addition"
   | "repeated_translation"
-  | "number_mismatch";
+  | "number_mismatch"
+  | "cross_chapter_inconsistency";
 
 export interface QualityIssue {
   issueId: string;
@@ -59,6 +61,8 @@ interface QualityBlock {
   chapterTitle: string;
   sourceText: string;
   sourceHtml: string;
+  chapterId: number;
+  blockType: string;
   translationId: number | null;
   translatedText: string | null;
   translatedHtml: string | null;
@@ -179,7 +183,9 @@ export function getBookQualityReport(
   const blocks = connection.prepare(`
     SELECT
       cb.id AS blockId,
+      c.id AS chapterId,
       c.title AS chapterTitle,
+      cb.type AS blockType,
       cb.text AS sourceText,
       cb.html AS sourceHtml,
       t.id AS translationId,
@@ -223,6 +229,7 @@ export function getBookQualityReport(
     possible_addition: 0,
     repeated_translation: 0,
     number_mismatch: 0,
+    cross_chapter_inconsistency: 0,
   };
 
   const issues: QualityIssue[] = [];
@@ -280,6 +287,33 @@ export function getBookQualityReport(
         block.translatedText ?? ""
       ),
     });
+  }
+
+  const bookWideFindings =
+    findBookWideConsistencyIssues(
+      blocks,
+      glossaryEntries
+    );
+
+  // Group findings by their original block ID.
+  // This allows us to add the warnings using
+  // the quality report's existing addIssue()
+  // helper and persistent review system.
+  const bookWideFindingsByBlock =
+    new Map<number, string[]>();
+
+  for (const finding of bookWideFindings) {
+    const existing =
+      bookWideFindingsByBlock.get(
+        finding.blockId
+      ) ?? [];
+
+    existing.push(finding.message);
+
+    bookWideFindingsByBlock.set(
+      finding.blockId,
+      existing
+    );
   }
 
   const shortTranslationLanguages = new Set([
@@ -412,6 +446,19 @@ export function getBookQualityReport(
           );
         }
       }
+    }
+
+    for (
+      const message of
+        bookWideFindingsByBlock.get(
+          block.blockId
+        ) ?? []
+    ) {
+      addIssue(
+        block,
+        "cross_chapter_inconsistency",
+        message
+      );
     }
   }
 

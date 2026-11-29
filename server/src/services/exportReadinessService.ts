@@ -109,7 +109,8 @@ export function buildExportReadiness(
     report.issueCounts.possible_omission +
     report.issueCounts.possible_addition +
     report.issueCounts.repeated_translation +
-    report.issueCounts.number_mismatch;
+    report.issueCounts.number_mismatch +
+    report.issueCounts.cross_chapter_inconsistency;
 
   const status: ExportReadinessStatus =
     blockers.length > 0

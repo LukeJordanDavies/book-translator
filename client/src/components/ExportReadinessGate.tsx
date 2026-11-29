@@ -26,7 +26,8 @@ type IssueKind =
   | "possible_omission"
   | "possible_addition"
   | "repeated_translation"
-  | "number_mismatch";
+  | "number_mismatch"
+  | "cross_chapter_inconsistency"
 
 interface ExportBlocker {
   code: string;
@@ -98,6 +99,10 @@ const WARNING_LABELS: Array<{
   {
     kind: "number_mismatch",
     label: "Numerical inconsistencies",
+  },
+  {
+    kind: "cross_chapter_inconsistency",
+    label: "Cross-chapter consistency warnings",
   },
 ];
 
