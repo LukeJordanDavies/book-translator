@@ -1,19 +1,11 @@
 import { Router } from "express";
-
-import {
-  translateFormattedText,
-  type TranslationOptions,
-} from "../services/translationService.js";
-
-import {
-  getTranslation,
-  saveTranslation,
-  getOriginalBlock,
-} from "../database/translationRepository.js";
-
+import {translateFormattedText, type TranslationOptions,} from "../services/translationService.js";
+import {getTranslation, saveTranslation, getOriginalBlock,} from "../database/translationRepository.js";
 import { getSavedChapterTranslations } from "../database/translationRepository.js";
 import { translateChapterBatch } from "../services/chapterTranslationService.js";
 import { getBookIdForTranslationBlock, } from "../services/glossaryContextService.js";
+import {runExclusiveTranslation, TranslationOperationConflictError,} from "../services/translationOperationGuard.js";
+import {isCompleteSavedTranslation,} from "../services/translationRecoveryService.js";
 
 const router = Router();
 
@@ -141,7 +133,10 @@ router.get("/:blockId", (req, res) => {
 router.post("/", async (req, res) => {
   const { blockId, settings } = req.body ?? {};
 
-  if (!Number.isSafeInteger(blockId) || blockId <= 0) {
+  if (
+    !Number.isSafeInteger(blockId) ||
+    blockId <= 0
+  ) {
     res.status(400).json({
       error: "Invalid block ID",
     });
@@ -165,33 +160,13 @@ router.post("/", async (req, res) => {
       return;
     }
 
-    if (!block.text.trim() || block.text.length > 3000) {
+    if (
+      !block.text.trim() ||
+      block.text.length > 3000
+    ) {
       res.status(400).json({
-        error: "Paragraph must contain 1–3000 characters",
-      });
-      return;
-    }
-
-    const key = {
-      blockId,
-      targetLanguage: settings.targetLanguage,
-      style: settings.style,
-      contextMode: settings.contextMode,
-    };
-
-    const existing = getTranslation(key);
-
-    if (existing && existing.translated_html !== null) {
-      res.json({
-        translatedText: existing.translated_text,
-        cached: true,
-      });
-      return;
-    }
-
-    if (!process.env.OPENAI_API_KEY) {
-      res.status(503).json({
-        error: "OpenAI API key is not configured",
+        error:
+          "Paragraph must contain 1–3000 characters",
       });
       return;
     }
@@ -205,19 +180,84 @@ router.post("/", async (req, res) => {
       );
     }
 
-    const result = await translateFormattedText(block.html, settings, undefined, owningBookId);
+    const key = {
+      blockId,
+      targetLanguage: settings.targetLanguage,
+      style: settings.style,
+      contextMode: settings.contextMode,
+    };
 
-    saveTranslation(key, result.translatedText, result.translatedHtml);
+    // Acquire the shared lock BEFORE
+    // checking whether a translation exists.
+    await runExclusiveTranslation(
+      owningBookId,
+      settings,
+      async () => {
+        // The cache check is now protected
+        // from simultaneous requests.
+        const existing = getTranslation(key);
 
-    res.json({
-      translatedText: result.translatedText,
-      cached: false,
-    });
+        if (
+          isCompleteSavedTranslation(existing)
+        ) {
+          res.json({
+            translatedText:
+              existing.translated_text,
+            cached: true,
+          });
+          return;
+        }
+
+        if (!process.env.OPENAI_API_KEY) {
+          res.status(503).json({
+            error:
+              "OpenAI API key is not configured",
+          });
+          return;
+        }
+
+        const result =
+          await translateFormattedText(
+            block.html,
+            settings,
+            undefined,
+            owningBookId
+          );
+
+        // Keep the lock until the completed
+        // translation has been saved.
+        saveTranslation(
+          key,
+          result.translatedText,
+          result.translatedHtml
+        );
+
+        res.json({
+          translatedText:
+            result.translatedText,
+          cached: false,
+        });
+      }
+    );
   } catch (error) {
-    console.error("Translation failed:", error);
+    if (
+      error instanceof
+      TranslationOperationConflictError
+    ) {
+      res.status(409).json({
+        error: error.message,
+      });
+      return;
+    }
+
+    console.error(
+      "Translation failed:",
+      error
+    );
 
     res.status(502).json({
-      error: "Translation failed. Check server logs.",
+      error:
+        "Translation failed. Check server logs.",
     });
   }
 });
@@ -254,10 +294,29 @@ router.post("/chapter", async (req, res) => {
   }
 
   try {
-    const progress = await translateChapterBatch(bookId, chapterId, settings);
+    const progress = await runExclusiveTranslation(
+      bookId,
+      settings,
+      () =>
+        translateChapterBatch(
+          bookId,
+          chapterId,
+          settings
+        )
+    );
 
     res.json(progress);
   } catch (error) {
+    if (
+      error instanceof
+      TranslationOperationConflictError
+    ) {
+      res.status(409).json({
+        error: error.message,
+      });
+      return;
+    }
+
     if (error instanceof Error && error.message === "CHAPTER_NOT_FOUND") {
       res.status(404).json({
         error: "Chapter not found",
