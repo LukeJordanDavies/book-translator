@@ -9,6 +9,7 @@ import {improveLiterarySegments,} from "./literarySegmentationService.js";
 import {getDialogueTranslationGuidance,} from "./dialogueTranslationPrompt.js";
 import {selectConsistencyGlossaryEntries, getCharacterPlaceGuidance,} from "./characterPlaceConsistencyService.js";
 import {selectTranslationContext,} from "./translationContextSelectionService.js";
+import {retryTransientApiRequest,} from "./apiRequestRetryService.js";
 
 export interface TranslationOptions {
   targetLanguage: string;
@@ -125,45 +126,70 @@ Glossary rules:
     enabled: settings.contextMode === "previous",
   });
 
-  const response = await client.responses.create({
-    model: "gpt-6-luna",
-    instructions: [
-      instructions,
+  const response = await retryTransientApiRequest(
+    () =>
+      client.responses.create(
+        {
+          model: "gpt-6-luna",
 
-      getTranslationStyleGuidance(
-        settings.style
+          instructions: [
+            instructions,
+            getTranslationStyleGuidance(
+              settings.style
+            ),
+            getDialogueTranslationGuidance(
+              text,
+              settings.style
+            ),
+            getCharacterPlaceGuidance(
+              glossaryEntries
+            ),
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
+
+          input:
+            (
+              selectedContext.chapterContext
+                ? `Earlier chapter context ` +
+                  `(reference only):\n\n` +
+                  `${selectedContext.chapterContext}\n\n`
+                : ""
+            ) +
+            (
+              selectedContext.recentContext
+                ? `${selectedContext.recentContext}\n\n`
+                : ""
+            ) +
+            `${glossaryContext}` +
+            `Passage to translate:\n\n${text}`,
+
+          store: false,
+        },
+        {
+          // Disable the SDK's automatic
+          // retries for this request.
+          maxRetries: 0,
+        }
       ),
+    {
+      maxAttempts: 3,
 
-      getDialogueTranslationGuidance(
-        text,
-        settings.style
-      ),
-
-      getCharacterPlaceGuidance(
-        glossaryEntries
-      ),
-    ]
-      .filter(Boolean)
-      .join("\n\n"),
-
-    input:
-      (
-        selectedContext.chapterContext
-          ? `Earlier chapter context ` +
-            `(reference only):\n\n` +
-            `${selectedContext.chapterContext}\n\n`
-          : ""
-      ) +
-      (
-        selectedContext.recentContext
-          ? `${selectedContext.recentContext}\n\n`
-          : ""
-      ) +
-      `${glossaryContext}` +
-      `Passage to translate:\n\n${text}`,
-
-    store: false,
-  });
+      onRetry: ({
+        attempt,
+        maxAttempts,
+        delayMs,
+        status,
+      }) => {
+        console.warn(
+          `Temporary OpenAI API failure ` +
+          `(${status ?? "network"}). ` +
+          `Retrying attempt ${attempt + 1}` +
+          `/${maxAttempts} in ${delayMs}ms.`
+        );
+      },
+    }
+  );
 
   const translatedText = response.output_text.trim();
 
