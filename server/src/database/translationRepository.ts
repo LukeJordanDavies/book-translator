@@ -1,4 +1,5 @@
 import db from "./database.js";
+import {isCompleteSavedTranslation,} from "../services/translationRecoveryService.js";
 
 export interface SavedTranslation {
   id: number;
@@ -18,13 +19,16 @@ interface TranslationKey {
   contextMode: "previous" | "none";
 }
 
+
 export function getTranslation({
   blockId,
   targetLanguage,
   style,
   contextMode,
-}: TranslationKey): SavedTranslation | undefined {
-  return db.prepare(`
+}: TranslationKey,
+connection: typeof db = db
+): SavedTranslation | undefined {
+  return connection.prepare(`
     SELECT *
     FROM translations
     WHERE block_id = ?
@@ -191,7 +195,8 @@ export function getSavedChapterTranslations(
 
 export function getFormattedChapterTranslations(
   blockIds: number[],
-  settings: TranslationKey
+  settings: TranslationKey,
+  connection: typeof db = db
 ): Map<number, string> {
   const translations = new Map<number, string>();
 
@@ -201,12 +206,9 @@ export function getFormattedChapterTranslations(
       targetLanguage: settings.targetLanguage,
       style: settings.style,
       contextMode: settings.contextMode,
-    });
+    }, connection);
 
-    if (
-      saved &&
-      saved.translated_html !== null
-    ) {
+    if (isCompleteSavedTranslation(saved)) {
       translations.set(
         blockId,
         saved.translated_text

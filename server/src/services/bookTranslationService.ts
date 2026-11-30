@@ -1,9 +1,5 @@
 import db from "../database/database.js";
-
-import type {
-  TranslationOptions,
-} from "./translationService.js";
-
+import type {TranslationOptions,} from "./translationService.js";
 import {
   buildBookTranslationProgress,
   type BookTranslationProgress,
@@ -12,9 +8,10 @@ import {
 
 export function getBookTranslationProgress(
   bookId: number,
-  settings: TranslationOptions
+  settings: TranslationOptions,
+  connection: typeof db = db
 ): BookTranslationProgress | null {
-  const book = db
+  const book = connection
     .prepare(
       "SELECT id FROM books WHERE id = ?"
     )
@@ -24,7 +21,7 @@ export function getBookTranslationProgress(
     return null;
   }
 
-  const rows = db.prepare(`
+  const rows = connection.prepare(`
     SELECT
       c.id AS chapterId,
       c.position AS position,
@@ -36,6 +33,8 @@ export function getBookTranslationProgress(
           WHEN
             t.translated_html IS NOT NULL
             AND TRIM(t.translated_html) != ''
+            AND t.translated_text IS NOT NULL
+            AND TRIM(t.translated_text) != ''
           THEN 1
           ELSE 0
         END

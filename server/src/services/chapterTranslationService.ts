@@ -13,6 +13,10 @@ import {
   getChapterContinuityContext,
 } from "./chapterContinuityService.js";
 
+import {
+  selectPendingChapterBlocks,
+} from "./translationRecoveryService.js";
+
 const BATCH_SIZE = 3;
 
 export async function translateChapterBatch(
@@ -45,10 +49,11 @@ export async function translateChapterBatch(
     key
   );
 
-  const pending = blocks
-    .filter((block) => !saved.has(block.id))
-    .slice(0, BATCH_SIZE);
-
+  const pending = selectPendingChapterBlocks(
+    blocks,
+    saved,
+    BATCH_SIZE
+  );
   
   for (const block of pending) {
     const previousText = blocks
