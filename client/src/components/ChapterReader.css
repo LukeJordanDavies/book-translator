@@ -212,3 +212,15 @@
 .review-reader__hint { color: var(--text); font-size: 0.87rem; margin: 0; }
 .review-reader__edit-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .review-reader__error { color: #b33c35; }
+
+/* Milestone 15, Step 4: review metadata and deliberate release control. */
+.review-reader__status--manual { font-weight: 600; color: var(--text-h); }
+.review-reader__review-summary { margin: 0.9rem 0; font-size: 0.9rem; }
+.review-reader__book-audit { margin: 0.8rem 0 1.25rem; }
+.review-reader__book-summary {
+  margin-top: 0.7rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.review-reader__book-summary p { margin: 0.3rem 0; }

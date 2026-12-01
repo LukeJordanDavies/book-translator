@@ -30,6 +30,33 @@ interface EditableTextPart {
   text: string;
 }
 
+interface ReviewBlockState {
+  blockId: number;
+  hasTranslation: boolean;
+  exportable: boolean;
+  isManualEdit: boolean;
+}
+
+interface ChapterReview {
+  total: number;
+  translated: number;
+  missing: number;
+  missingXhtml: number;
+  manuallyCorrected: number;
+  translationComplete: boolean;
+  blocks: ReviewBlockState[];
+}
+
+interface BookReview {
+  total: number;
+  translated: number;
+  missing: number;
+  missingXhtml: number;
+  manuallyCorrected: number;
+  translationComplete: boolean;
+  acknowledgedQualityIssues: number;
+}
+
 interface ManualEditPreview {
   blockId: number;
   version: string;
@@ -42,7 +69,7 @@ async function readError(response: Response): Promise<string> {
   return json.error || `Request failed (${response.status})`;
 }
 
-type ReviewFilter = "all" | "translated" | "missing";
+type ReviewFilter = "all" | "translated" | "missing" | "manual";
 type ReviewMode = "all" | "focus";
 
 function hasTranslation(value: string | undefined): value is string {
@@ -72,6 +99,11 @@ export default function ChapterReader({
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
+  const [review, setReview] = useState<ChapterReview | null>(null);
+  const [bookReview, setBookReview] = useState<BookReview | null>(null);
+  const [bookReviewLoading, setBookReviewLoading] = useState(false);
+  const [reviewActionLoading, setReviewActionLoading] = useState<number | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const { targetLanguage, style, contextMode } = settings;
 
@@ -95,6 +127,8 @@ export default function ChapterReader({
     setEditVersion("");
     setEditError("");
     setSavedMessage("");
+    setBookReview(null);
+    setReview(null);
   }, [bookId, chapterId, targetLanguage, style, contextMode]);
 
   useEffect(() => {
@@ -104,6 +138,8 @@ export default function ChapterReader({
       setLoading(true);
       setError("");
       setTranslations({});
+      setReview(null);
+      setBookReview(null);
 
       const params = new URLSearchParams({
         targetLanguage,
@@ -112,17 +148,21 @@ export default function ChapterReader({
       });
 
       try {
-        const response = await fetch(
-          `/api/translations/chapter/${bookId}/${encodeURIComponent(chapterId)}?${params}`,
-          { signal: controller.signal }
-        );
+        const [response, reviewResponse] = await Promise.all([
+          fetch(`/api/translations/chapter/${bookId}/${encodeURIComponent(chapterId)}?${params}`,
+            { signal: controller.signal }),
+          fetch(`/api/manual-review/chapter/${bookId}/${encodeURIComponent(chapterId)}?${params}`,
+            { signal: controller.signal }),
+        ]);
 
-        if (!response.ok) {
-          throw new Error(`Could not load chapter translations (${response.status})`);
+        if (!response.ok || !reviewResponse.ok) {
+          throw new Error("Could not load saved translations or review status.");
         }
 
         const data: { translations: SavedTranslation[] } = await response.json();
+        const nextReview: ChapterReview = await reviewResponse.json();
         if (controller.signal.aborted) return;
+        setReview(nextReview);
 
         const nextTranslations: Record<number, string> = {};
         for (const item of data.translations) {
@@ -142,7 +182,7 @@ export default function ChapterReader({
 
     void loadTranslations();
     return () => controller.abort();
-  }, [bookId, chapterId, targetLanguage, style, contextMode, refreshKey]);
+  }, [bookId, chapterId, targetLanguage, style, contextMode, refreshKey, reloadKey]);
 
   async function beginEdit(blockId: number) {
     if (editSaving || editLoading) return;
@@ -193,11 +233,64 @@ export default function ChapterReader({
         [blockId]: updated.translatedText,
       }));
       closeEditor();
-      setSavedMessage(`Saved correction to passage ${blockId}.`);
+      setBookReview(null);
+      setReloadKey((value) => value + 1);
+      setSavedMessage(`Saved correction to passage ${blockId}. It is now protected.`);
     } catch (caught) {
       setEditError(caught instanceof Error ? caught.message : "Could not save correction");
     } finally {
       setEditSaving(false);
+    }
+  }
+
+  async function loadBookReview() {
+    if (bookReviewLoading) return;
+    setEditError("");
+    setBookReviewLoading(true);
+    try {
+      const params = new URLSearchParams({ targetLanguage, style, contextMode });
+      const response = await fetch(`/api/manual-review/book/${bookId}?${params}`);
+      if (!response.ok) throw new Error(await readError(response));
+      setBookReview(await response.json() as BookReview);
+    } catch (caught) {
+      setEditError(caught instanceof Error ? caught.message : "Could not load book review");
+    } finally {
+      setBookReviewLoading(false);
+    }
+  }
+
+  async function releaseProtection(blockId: number) {
+    if (editSaving || editLoading || reviewActionLoading !== null || editingBlockId !== null) return;
+    const ok = window.confirm(
+      "Release protection for this passage? Your correction will remain saved, " +
+      "but a future AI retranslation may replace it."
+    );
+    if (!ok) return;
+    setEditError("");
+    setSavedMessage("");
+    setReviewActionLoading(blockId);
+    try {
+      const params = new URLSearchParams({ targetLanguage, style, contextMode });
+      // Obtain a fresh content version. The backend independently checks it
+      // and uses the shared translation lock before clearing protection.
+      const previewResponse = await fetch(`/api/manual-translations/${blockId}?${params}`);
+      if (!previewResponse.ok) throw new Error(await readError(previewResponse));
+      const preview: ManualEditPreview = await previewResponse.json();
+      const releaseResponse = await fetch(`/api/manual-review/${blockId}/release`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ settings, expectedVersion: preview.version }),
+      });
+      if (!releaseResponse.ok) throw new Error(await readError(releaseResponse));
+      setBookReview(null);
+      setReloadKey((value) => value + 1);
+      setSavedMessage(
+        `Protection released for passage ${blockId}. Your correction remains saved.`
+      );
+    } catch (caught) {
+      setEditError(caught instanceof Error ? caught.message : "Could not release protection");
+    } finally {
+      setReviewActionLoading(null);
     }
   }
 
@@ -211,11 +304,16 @@ export default function ChapterReader({
   const missingCount = total - translatedCount;
   const percent = total === 0 ? 100 : Math.round((translatedCount / total) * 100);
 
+  const protectedBlockIds = new Set(
+    (review?.blocks ?? []).filter((block) => block.isManualEdit)
+      .map((block) => block.blockId)
+  );
   const query = search.trim().toLocaleLowerCase();
   const visibleBlocks = reviewBlocks.filter((block) => {
     const translated = hasTranslation(translations[block.databaseId]);
     if (filter === "translated" && !translated) return false;
     if (filter === "missing" && translated) return false;
+    if (filter === "manual" && !protectedBlockIds.has(block.databaseId)) return false;
     if (!query) return true;
 
     return (
@@ -239,6 +337,7 @@ export default function ChapterReader({
   function renderPassage(block: ContentBlock, position: number, focusAction: boolean) {
     const translated = translations[block.databaseId];
     const complete = hasTranslation(translated);
+    const protectedEdit = protectedBlockIds.has(block.databaseId);
     const blockNumber = reviewBlocks.findIndex(
       (item) => item.databaseId === block.databaseId
     ) + 1;
@@ -250,14 +349,27 @@ export default function ChapterReader({
           <span className={complete ? "review-reader__status review-reader__status--ready" : "review-reader__status review-reader__status--missing"}>
             {complete ? "Translated" : "Needs translation"}
           </span>
+          {protectedEdit && (
+            <span className="review-reader__status review-reader__status--manual">
+              Manually corrected · protected
+            </span>
+          )}
           {focusAction && (
             <button type="button" onClick={() => showFocused(block.databaseId)}>
               Focus on passage
             </button>
           )}
           {complete && (
-            <button type="button" disabled={editLoading || editSaving} onClick={() => void beginEdit(block.databaseId)}>
+            <button type="button" disabled={editLoading || editSaving || reviewActionLoading !== null}
+              onClick={() => void beginEdit(block.databaseId)}>
               Edit translation
+            </button>
+          )}
+          {protectedEdit && (
+            <button type="button"
+              disabled={editLoading || editSaving || editingBlockId !== null || reviewActionLoading !== null}
+              onClick={() => void releaseProtection(block.databaseId)}>
+              {reviewActionLoading === block.databaseId ? "Releasing…" : "Release protection"}
             </button>
           )}
         </header>
@@ -344,11 +456,34 @@ export default function ChapterReader({
       {savedMessage && <p role="status">{savedMessage}</p>}
       {editError && editingBlockId === null && <p role="alert" className="review-reader__error">{editError}</p>}
       {editLoading && <p role="status">Opening editor…</p>}
+      {reviewActionLoading !== null && <p role="status">Updating protection…</p>}
       {loading && <p role="status">Loading saved translations…</p>}
       {error && <p role="alert">{error}</p>}
 
       {!loading && !error && (
         <>
+          {review && (
+            <p className="review-reader__review-summary">
+              {review.manuallyCorrected} manually corrected and protected in this chapter.
+              {review.missingXhtml > 0 &&
+                ` ${review.missingXhtml} passages contain text but lack exportable XHTML.`}
+            </p>
+          )}
+          <div className="review-reader__book-audit">
+            <button type="button" onClick={() => void loadBookReview()} disabled={bookReviewLoading}>
+              {bookReviewLoading ? "Checking…" : "Check book review and export completeness"}
+            </button>
+            {bookReview && (
+              <div role="status" className="review-reader__book-summary">
+                <strong>{bookReview.translated} of {bookReview.total} passages have saved XHTML.</strong>
+                <p>{bookReview.manuallyCorrected} protected corrections · {bookReview.missing} incomplete passages.</p>
+                <p>{bookReview.acknowledgedQualityIssues} previously acknowledged quality issues for these settings.</p>
+                <p>{bookReview.translationComplete
+                  ? "Saved translations are complete. Run the existing quality checks and EPUB export validation before relying on the book."
+                  : "Complete the missing translations before exporting."}</p>
+              </div>
+            )}
+          </div>
           <progress
             className="review-reader__progress"
             value={translatedCount}
@@ -382,6 +517,7 @@ export default function ChapterReader({
                 <option value="all">All</option>
                 <option value="translated">Translated only</option>
                 <option value="missing">Needs translation</option>
+                <option value="manual">Manually corrected</option>
               </select>
             </label>
 
