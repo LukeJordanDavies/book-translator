@@ -12,6 +12,7 @@ import glossaryRoutes from "./routes/glossary.js";
 import glossaryRetranslationRoutes from "./routes/glossaryRetranslation.js";
 import translationQualityRoutes from "./routes/translationQuality.js";
 import exportReadinessRoutes from "./routes/exportReadiness.js";
+import manualTranslationEditRoutes from "./routes/manualTranslationEdits.js";
 dotenv.config();
 const app = express();
 const PORT = 3001;
@@ -32,6 +33,7 @@ app.use("/api/translation-jobs", translationJobRoutes);
 app.use("/api/glossary-retranslation", glossaryRetranslationRoutes);
 app.use("/api/translation-quality", translationQualityRoutes);
 app.use("/api/export-readiness", exportReadinessRoutes);
+app.use("/api/manual-translations", manualTranslationEditRoutes);
 // A process restart interrupts in-flight jobs.
 // Their completed blocks remain saved in SQLite.
 const recoveredJobs = translationJobRepository.recoverInterruptedJobs();

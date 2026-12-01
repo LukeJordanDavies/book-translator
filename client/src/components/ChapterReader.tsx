@@ -25,6 +25,23 @@ interface SavedTranslation {
   translatedText: string;
 }
 
+interface EditableTextPart {
+  index: number;
+  text: string;
+}
+
+interface ManualEditPreview {
+  blockId: number;
+  version: string;
+  translatedText: string;
+  parts: EditableTextPart[];
+}
+
+async function readError(response: Response): Promise<string> {
+  const json = await response.json().catch(() => ({})) as { error?: string };
+  return json.error || `Request failed (${response.status})`;
+}
+
 type ReviewFilter = "all" | "translated" | "missing";
 type ReviewMode = "all" | "focus";
 
@@ -47,8 +64,24 @@ export default function ChapterReader({
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<ReviewMode>("all");
   const [focusedBlockId, setFocusedBlockId] = useState<number | null>(null);
+  const [editingBlockId, setEditingBlockId] = useState<number | null>(null);
+  const [editVersion, setEditVersion] = useState("");
+  const [editParts, setEditParts] = useState<EditableTextPart[]>([]);
+  const [originalEditParts, setOriginalEditParts] = useState<EditableTextPart[]>([]);
+  const [editLoading, setEditLoading] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [savedMessage, setSavedMessage] = useState("");
 
   const { targetLanguage, style, contextMode } = settings;
+
+  function closeEditor() {
+    setEditingBlockId(null);
+    setEditParts([]);
+    setOriginalEditParts([]);
+    setEditVersion("");
+    setEditError("");
+  }
 
   // Reset the review controls when the user opens another chapter.
   useEffect(() => {
@@ -56,7 +89,13 @@ export default function ChapterReader({
     setSearch("");
     setMode("all");
     setFocusedBlockId(null);
-  }, [bookId, chapterId]);
+    setEditingBlockId(null);
+    setEditParts([]);
+    setOriginalEditParts([]);
+    setEditVersion("");
+    setEditError("");
+    setSavedMessage("");
+  }, [bookId, chapterId, targetLanguage, style, contextMode]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -104,6 +143,63 @@ export default function ChapterReader({
     void loadTranslations();
     return () => controller.abort();
   }, [bookId, chapterId, targetLanguage, style, contextMode, refreshKey]);
+
+  async function beginEdit(blockId: number) {
+    if (editSaving || editLoading) return;
+    if (
+      editingBlockId !== null &&
+      editParts.some((part, i) => part.text !== originalEditParts[i]?.text) &&
+      !window.confirm("Discard your unsaved edits?")
+    ) return;
+
+    closeEditor();
+    setSavedMessage("");
+    setEditLoading(true);
+    try {
+      const params = new URLSearchParams({ targetLanguage, style, contextMode });
+      const response = await fetch(`/api/manual-translations/${blockId}?${params}`);
+      if (!response.ok) throw new Error(await readError(response));
+      const preview = await response.json() as ManualEditPreview;
+      setEditingBlockId(blockId);
+      setEditVersion(preview.version);
+      setEditParts(preview.parts.map((part) => ({ ...part })));
+      setOriginalEditParts(preview.parts.map((part) => ({ ...part })));
+      setEditError("");
+    } catch (caught) {
+      setEditError(caught instanceof Error ? caught.message : "Could not open editor");
+    } finally {
+      setEditLoading(false);
+    }
+  }
+
+  async function saveEdit(blockId: number) {
+    if (!editVersion || editSaving) return;
+    setEditError("");
+    setEditSaving(true);
+    try {
+      const response = await fetch(`/api/manual-translations/${blockId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          settings,
+          expectedVersion: editVersion,
+          parts: editParts,
+        }),
+      });
+      if (!response.ok) throw new Error(await readError(response));
+      const updated = await response.json() as ManualEditPreview;
+      setTranslations((previous) => ({
+        ...previous,
+        [blockId]: updated.translatedText,
+      }));
+      closeEditor();
+      setSavedMessage(`Saved correction to passage ${blockId}.`);
+    } catch (caught) {
+      setEditError(caught instanceof Error ? caught.message : "Could not save correction");
+    } finally {
+      setEditSaving(false);
+    }
+  }
 
   // Keep one stable row for every source block. Never infer completion
   // from a missing or whitespace-only saved translation.
@@ -159,6 +255,11 @@ export default function ChapterReader({
               Focus on passage
             </button>
           )}
+          {complete && (
+            <button type="button" disabled={editLoading || editSaving} onClick={() => void beginEdit(block.databaseId)}>
+              Edit translation
+            </button>
+          )}
         </header>
 
         <div className="review-reader__comparison">
@@ -181,6 +282,46 @@ export default function ChapterReader({
             ) : (
               <p className="review-reader__placeholder">No saved translation yet.</p>
             )}
+            {editingBlockId === block.databaseId && (
+              <form className="review-reader__editor" onSubmit={(event) => {
+                event.preventDefault();
+                void saveEdit(block.databaseId);
+              }}>
+                <h4>Manual correction</h4>
+                <p className="review-reader__hint">
+                  Edit the text sections below. Formatting, links and images stay locked.
+                  A passage with italics or links may have several text sections.
+                </p>
+                {editParts.map((part) => (
+                  <label key={part.index}>
+                    Text section {part.index + 1} of {editParts.length}
+                    <textarea
+                      rows={Math.min(8, Math.max(2, Math.ceil(part.text.length / 65)))}
+                      value={part.text}
+                      onChange={(event) => {
+                        const text = event.target.value;
+                        setEditParts((old) => old.map((item) =>
+                          item.index === part.index ? { ...item, text } : item
+                        ));
+                      }}
+                      required
+                      maxLength={10000}
+                    />
+                  </label>
+                ))}
+                {editError && <p role="alert" className="review-reader__error">{editError}</p>}
+                <div className="review-reader__edit-actions">
+                  <button type="submit" disabled={editSaving || editParts.every(
+                    (part, i) => part.text === originalEditParts[i]?.text
+                  )}>
+                    {editSaving ? "Saving…" : "Save correction"}
+                  </button>
+                  <button type="button" disabled={editSaving} onClick={closeEditor}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
         {position >= 0 && <span className="review-reader__visually-hidden">Review item {position + 1}</span>}
@@ -200,6 +341,9 @@ export default function ChapterReader({
         </p>
       </div>
 
+      {savedMessage && <p role="status">{savedMessage}</p>}
+      {editError && editingBlockId === null && <p role="alert" className="review-reader__error">{editError}</p>}
+      {editLoading && <p role="status">Opening editor…</p>}
       {loading && <p role="status">Loading saved translations…</p>}
       {error && <p role="alert">{error}</p>}
 

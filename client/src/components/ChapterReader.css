@@ -181,3 +181,34 @@
   .review-reader__source { border-right: 0; border-bottom: 1px solid var(--border); }
   .review-reader__navigation { justify-content: center; }
 }
+
+/* Manual text-node editor: all original XHTML structure is server-protected. */
+.review-reader__editor {
+  margin-top: 1rem;
+  padding: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: grid;
+  gap: 0.75rem;
+}
+.review-reader__editor h4 { margin: 0; }
+.review-reader__editor label { display: grid; gap: 0.3rem; font-weight: 600; }
+.review-reader__editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+.review-reader__editor textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.review-reader__hint { color: var(--text); font-size: 0.87rem; margin: 0; }
+.review-reader__edit-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.review-reader__error { color: #b33c35; }
