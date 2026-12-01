@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { unsafeTrackedReason, readableReadme, versionIssues, likelyOpenAiKey, VERSION, TAG } from '../releasePolicy.mjs';
+
+test('release version and tag match', () => { assert.equal(VERSION, '1.0.0'); assert.equal(TAG, 'v1.0.0'); });
+test('ordinary source code is safe to track', () => assert.equal(unsafeTrackedReason('client/src/App.tsx'), null));
+test('example env file is allowed', () => assert.equal(unsafeTrackedReason('server/.env.example'), null));
+test('real env file is blocked', () => assert.match(unsafeTrackedReason('server/.env'), /environment/));
+test('env variants are blocked', () => assert.match(unsafeTrackedReason('client/.env.production'), /environment/));
+test('main SQLite database is blocked', () => assert.match(unsafeTrackedReason('server/data/book-translator.sqlite'), /SQLite/));
+test('SQLite WAL is blocked', () => assert.match(unsafeTrackedReason('server/data/book-translator.sqlite-wal'), /SQLite/));
+test('SQLite SHM is blocked', () => assert.match(unsafeTrackedReason('server/data/book-translator.sqlite-shm'), /SQLite/));
+test('local uploads are blocked', () => assert.match(unsafeTrackedReason('server/uploads/book.epub'), /local/));
+test('local translated outputs are blocked', () => assert.match(unsafeTrackedReason('server/translated-books/book.epub'), /local/));
+test('release reports are blocked', () => assert.match(unsafeTrackedReason('release-reports/report.json'), /local/));
+test('test EPUB fixtures can be tracked', () => assert.equal(unsafeTrackedReason('server/src/tests/fixtures/sample.epub'), null));
+test('private key file is blocked', () => assert.match(unsafeTrackedReason('private/server.pem'), /private key/));
+test('placeholder README fails', () => assert.equal(readableReadme('# Book Translator\n'), false));
+test('substantial README passes', () => assert.equal(readableReadme('# Book Translator\n\n## Setup\n' + 'Details about install and testing. '.repeat(15)), true));
+test('mismatched frontend version is rejected', () => assert.match(versionIssues({version:'0.0.0'},{version:'1.0.0'})[0], /client/));
+test('frontend lockfile version mismatch is rejected', () => assert.match(versionIssues({version:'1.0.0'},{version:'1.0.0'},{packages:{'':{version:'0.0.0'}}})[0], /package-lock/));
+test('matching versions pass', () => assert.deepEqual(versionIssues({version:'1.0.0'},{version:'1.0.0'},{packages:{'':{version:'1.0.0'}}}), []));
+test('example placeholders are not secret keys', () => assert.equal(likelyOpenAiKey('OPENAI_API_KEY=your-api-key-here'), false));
+test('probable OpenAI-style secret is detected', () => assert.equal(likelyOpenAiKey('OPENAI_API_KEY=sk-proj-' + 'A1b2C3d4E5f6G7h8I9j0k1l2'), true));
+test('path with Windows separators handled', () => assert.match(unsafeTrackedReason('server\\data\\book-translator.sqlite'), /SQLite/));
