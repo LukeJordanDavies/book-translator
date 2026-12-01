@@ -1,0 +1,229 @@
+/* Milestone 16, Step 1. All selectors are scoped to the application shell. */
+.app-shell {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  padding: 1.6rem clamp(1rem, 3vw, 2rem);
+  border-bottom: 1px solid var(--border, #e5e7eb);
+}
+
+.app-brand { display: flex; gap: .85rem; align-items: center; }
+.app-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: .85rem;
+  background: var(--accent, #7c3aed);
+  color: #fff;
+  font-size: .85rem;
+  font-weight: 750;
+  letter-spacing: .04em;
+  flex-shrink: 0;
+}
+.app-header h1 {
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  margin: 0 0 .2rem;
+}
+.app-header p { font-size: .86rem; }
+.app-current-book {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: .25rem;
+  max-width: min(100%, 19rem);
+  font-size: .9rem;
+}
+.app-current-book strong {
+  color: var(--text-h, #111827);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-current-book-label, .app-eyebrow {
+  font-size: .72rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.app-text-button {
+  border: 0;
+  background: transparent;
+  color: var(--accent, #7c3aed);
+  cursor: pointer;
+  font: inherit;
+  font-size: .83rem;
+  padding: .1rem 0;
+  text-decoration: underline;
+  text-underline-offset: .2rem;
+}
+.app-navigation {
+  display: flex;
+  gap: .25rem;
+  overflow-x: auto;
+  padding: .65rem clamp(1rem, 3vw, 2rem);
+  border-bottom: 1px solid var(--border, #e5e7eb);
+  background: var(--bg, #fff);
+  -webkit-overflow-scrolling: touch;
+}
+.app-nav-button {
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  border-radius: .6rem;
+  background: transparent;
+  color: var(--text, #555);
+  font: inherit;
+  font-size: .92rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: .7rem 1rem;
+}
+.app-nav-button:hover:not(:disabled) { background: var(--accent-bg, #f3e8ff); }
+.app-nav-button.is-current {
+  background: var(--accent-bg, #f3e8ff);
+  color: var(--text-h, #111827);
+  border-color: var(--accent-border, #a78bfa);
+}
+.app-nav-button:disabled { opacity: .45; cursor: not-allowed; }
+.app-shell button:focus-visible, .app-shell select:focus-visible,
+.app-shell summary:focus-visible {
+  outline: 3px solid var(--accent, #7c3aed);
+  outline-offset: 3px;
+}
+.app-content { padding: 1.8rem clamp(1rem, 3vw, 2rem) 3.5rem; min-width: 0; }
+.app-view-heading { margin: 0 0 1.4rem; }
+.app-view-heading h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); margin: 0 0 .45rem; }
+.app-view-heading p { max-width: 50rem; line-height: 1.6; }
+.app-book-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: .95rem;
+  padding: 1.2rem 1.4rem;
+  margin-bottom: 1.4rem;
+}
+.app-book-overview h2 { font-size: 1.4rem; margin: .25rem 0; overflow-wrap: anywhere; }
+.app-book-settings { display: flex; gap: .4rem; flex-wrap: wrap; }
+.app-book-settings span {
+  background: var(--code-bg, #f4f4f5);
+  color: var(--text-h, #27272a);
+  border-radius: 999px;
+  padding: .32rem .65rem;
+  font-size: .75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.app-chapter-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1.1rem;
+  align-items: flex-end;
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: .8rem;
+  margin: 0 0 1.75rem;
+}
+.app-chapter-picker { flex: 1 1 16rem; min-width: 0; }
+.app-chapter-picker label {
+  display: block;
+  font-weight: 650;
+  color: var(--text-h, #111827);
+  margin: 0 0 .4rem;
+  font-size: .85rem;
+}
+.app-chapter-picker select {
+  color: var(--text-h, #111827);
+  background: var(--bg, #fff);
+  border: 1px solid var(--border, #d4d4d8);
+  border-radius: .55rem;
+  padding: .65rem .7rem;
+  font: inherit;
+  width: 100%;
+  max-width: 31rem;
+}
+.app-chapter-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.app-chapter-position { font-size: .8rem; margin-right: .3rem; }
+.app-chapter-actions button,
+.app-next-action button,
+.app-original-block button {
+  border: 1px solid var(--border, #d4d4d8);
+  color: var(--text-h, #111827);
+  background: var(--bg, #fff);
+  border-radius: .5rem;
+  padding: .55rem .85rem;
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.app-chapter-actions button:disabled { opacity: .4; cursor: not-allowed; }
+.app-chapter-actions button:not(:disabled):hover,
+.app-next-action button:hover,
+.app-original-block button:hover { border-color: var(--accent, #7c3aed); }
+.app-tool-section { margin-top: 2rem; }
+.app-tool-section h3 { margin-bottom: .3rem; }
+.app-muted { font-size: .9rem; }
+.app-disclosure {
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: .8rem;
+  margin-top: 1.3rem;
+  padding: 1rem 1.1rem;
+  min-width: 0;
+}
+.app-disclosure summary {
+  color: var(--text-h, #111827);
+  cursor: pointer;
+  font-weight: 650;
+}
+.app-disclosure[open] > summary { margin-bottom: 1rem; }
+.app-original-text { max-height: 38rem; overflow-y: auto; padding-right: .5rem; }
+.app-original-block {
+  border-bottom: 1px solid var(--border, #e5e7eb);
+  padding: 1rem 0;
+}
+.app-original-block p { white-space: pre-wrap; line-height: 1.65; }
+.app-original-block button { margin-top: .6rem; }
+.app-next-action {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: .75rem;
+  margin-top: 2rem;
+}
+.app-error { color: #b91c1c; border: 1px solid #ef4444; padding: 1rem; border-radius: .6rem; margin-bottom: 1rem; }
+.app-notice { padding: .8rem 0; }
+@media (max-width: 700px) {
+  .app-header { align-items: flex-start; }
+  .app-current-book { align-items: flex-start; }
+  .app-content { padding-top: 1.25rem; }
+  .app-book-overview { align-items: flex-start; }
+  .app-chapter-navigation { align-items: stretch; }
+  .app-chapter-actions { justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-navigation { scroll-behavior: auto; }
+}
+
+/* Hidden views stay mounted to preserve state and translation-job polling,
+   but must never remain visible or keyboard-focusable. */
+.app-view[hidden] { display: none !important; }
+.app-content > div[hidden] { display: none !important; }
