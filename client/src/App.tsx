@@ -7,6 +7,7 @@ import ChapterTranslator from "./components/ChapterTranslator";
 import ChapterReader from "./components/ChapterReader";
 import EpubExporter from "./components/EpubExporter";
 import FullBookTranslator from "./components/FullBookTranslator";
+import TranslationJobStatusBar from "./components/TranslationJobStatusBar";
 import GlossaryEditor from "./components/GlossaryEditor";
 import GlossaryRetranslation from "./components/GlossaryRetranslation";
 import TranslationQualityReport from "./components/TranslationQualityReport";
@@ -181,6 +182,16 @@ function App() {
       <div className="app-content">
         {loadingBook && <p role="status" className="app-notice">Opening book…</p>}
         {error && <p role="alert" className="app-error">{error}</p>}
+
+        {selectedBook && (
+          <TranslationJobStatusBar
+            key={`${selectedBook.id}-${settingsKey}`}
+            bookId={selectedBook.id}
+            settings={translationSettings}
+            onOpenTranslate={() => setRequestedView("translate")}
+            onOpenReview={() => setRequestedView("review")}
+          />
+        )}
 
         {view === "library" && (
           <section className="app-view" aria-labelledby="view-title">

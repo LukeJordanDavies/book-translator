@@ -1,0 +1,38 @@
+/* Milestone 16 / Step 2: global, accessible read-only job status panel. */
+.job-status-panel {
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border, #d4d4d8);
+  border-radius: .85rem;
+  background: var(--bg, #fff);
+  color: var(--text-h, #111827);
+  margin: 0 0 1.4rem;
+  text-align: left;
+}
+.job-status-topline { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: .75rem 1rem; }
+.job-status-eyebrow { display: block; font-size: .73rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-bottom: .25rem; }
+.job-status-title { font-size: 1.15rem; line-height: 1.3; margin: 0; }
+.job-status-actions { display: flex; gap: .55rem; flex-wrap: wrap; }
+.job-status-actions button {
+  border: 1px solid var(--border, #d4d4d8);
+  padding: .52rem .8rem;
+  border-radius: .55rem;
+  font: inherit;
+  font-size: .82rem;
+  cursor: pointer;
+}
+.job-status-open { background: var(--accent, #7c3aed); color: white; border-color: transparent !important; }
+.job-status-refresh { background: var(--bg, #fff); color: var(--text-h, #111827); }
+.job-status-message { font-size: .9rem; line-height: 1.5; margin: .65rem 0; }
+.job-status-counts { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem 1.3rem; font-size: .86rem; margin-top: .75rem; }
+.job-status-counts strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.job-status-progress { display: block; width: 100%; height: .85rem; margin-top: .6rem; accent-color: var(--accent, #7c3aed); }
+.job-status-hint { font-size: .82rem; margin: .6rem 0 0; }
+.job-status-job-error, .job-status-fetch-error { color: #991b1b; background: #fef2f2; border-radius: .45rem; padding: .65rem; font-size: .86rem; overflow-wrap: anywhere; }
+.job-status-sections { margin-top: .85rem; font-size: .84rem; }
+.job-status-sections summary { cursor: pointer; font-weight: 600; }
+.job-status-sections ol { padding-left: 1.25rem; margin: .7rem 0 .1rem; max-height: 16rem; overflow-y: auto; }
+.job-status-sections li { padding: .35rem .2rem; border-bottom: 1px solid var(--border, #e5e7eb); display: list-item; }
+.job-status-sections li span + span { float: right; margin-left: .5rem; }
+.job-status-updated { margin: .65rem 0 0; font-size: .73rem; opacity: .8; }
+.job-status-panel button:focus-visible, .job-status-panel summary:focus-visible { outline: 3px solid var(--accent, #7c3aed); outline-offset: 3px; }
+@media (max-width: 640px) { .job-status-topline { flex-direction: column; } .job-status-actions { width: 100%; } .job-status-actions button { flex-grow: 1; } .job-status-counts { display: grid; gap: .3rem; } .job-status-sections li span + span { float: none; display: block; } }
