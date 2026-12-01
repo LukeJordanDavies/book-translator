@@ -1,0 +1,78 @@
+[
+  {
+    "id": "footnotes-epub2",
+    "filename": "footnotes-epub2.epub",
+    "epubVersion": "2.0",
+    "features": [
+      "notes",
+      "navigation"
+    ],
+    "minSpineItems": 2,
+    "sha256": "426b1bf15066baa67cf3339cdf0a8d320b457fd32324350f2b3ad7e2031e27d5"
+  },
+  {
+    "id": "footnotes-endnotes-epub3",
+    "filename": "footnotes-endnotes-epub3.epub",
+    "epubVersion": "3.0",
+    "features": [
+      "notes",
+      "navigation"
+    ],
+    "minSpineItems": 2,
+    "sha256": "de347dbd69db346fe1fb4b3806430de5ecec8fca1560f51100488ea30f71b197"
+  },
+  {
+    "id": "complex-xhtml-layouts",
+    "filename": "complex-xhtml-layouts.epub",
+    "epubVersion": "3.0",
+    "features": [
+      "complex",
+      "navigation"
+    ],
+    "minSpineItems": 1,
+    "sha256": "5b0d4ea0c7fdc978945045eb80908b2121e83ebe7ea51b060ee95dbb67786fcf"
+  },
+  {
+    "id": "images-and-captions-epub3",
+    "filename": "images-and-captions-epub3.epub",
+    "epubVersion": "3.0",
+    "features": [
+      "images",
+      "captions",
+      "navigation"
+    ],
+    "minSpineItems": 2,
+    "sha256": "4f10e09ef00b598053e89fe93e86e156b6494ed1196abca3a3f6411488e8ce2b"
+  },
+  {
+    "id": "navigation-metadata-epub2",
+    "filename": "navigation-metadata-epub2.epub",
+    "epubVersion": "2.0",
+    "features": [
+      "navigation"
+    ],
+    "minSpineItems": 2,
+    "sha256": "fd2ab87a4e51356346269291585b9c81ee3fe81e21ff307f8738dff0401fffab"
+  },
+  {
+    "id": "navigation-metadata-epub3",
+    "filename": "navigation-metadata-epub3.epub",
+    "epubVersion": "3.0",
+    "features": [
+      "navigation"
+    ],
+    "minSpineItems": 2,
+    "sha256": "7c6f35b89dfd213742ee567d7846211f03c8ac262c4d7d54ce4de97802d9783e"
+  },
+  {
+    "id": "literary-quality-fixture",
+    "filename": "literary-quality-fixture.epub",
+    "epubVersion": "3.0",
+    "features": [
+      "literary",
+      "navigation"
+    ],
+    "minSpineItems": 2,
+    "sha256": "ad7dbfe5eef2b7a26f99fe809f84a3896153169c6d8f354bff823e0f342cc670"
+  }
+]
