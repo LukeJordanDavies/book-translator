@@ -117,6 +117,14 @@ export function replaceXhtmlParagraphs(
       "h4",
       "h5",
       "h6",
+      "blockquote",
+      "li",
+      "dt",
+      "dd",
+      "th",
+      "td",
+      "caption",
+      "div",
     ]);
 
     const actualTag = element.name.toLowerCase();

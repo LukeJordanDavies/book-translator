@@ -202,3 +202,30 @@ test("rejects unsafe inline image sources", () => {
   );
 });
 
+
+test("preserves EPUB 2 named anchors", () => {
+  const prepared = prepareFormattedText(
+    '<a name="note1" id="note1">1</a>'
+  );
+
+  const restored = restoreFormattedHtml(
+    "[[OPEN_1]]1[[CLOSE_1]]",
+    prepared.tags
+  );
+
+  assert.equal(
+    restored,
+    '<a name="note1" id="note1">1</a>'
+  );
+});
+
+test("rejects name attributes on non-anchor elements", () => {
+  assert.throws(
+    () =>
+      prepareFormattedText(
+        '<span name="note1">Text</span>'
+      ),
+    /Unsupported attribute: name/
+  );
+});
+

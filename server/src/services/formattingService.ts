@@ -50,6 +50,7 @@ const ALLOWED_ATTRIBUTES = new Set([
   "href",
   "title",
   "id",
+  "name",
   "src",
   "alt",
   "width",
@@ -168,6 +169,12 @@ export function prepareFormattedText(
     for (const [name, value] of Object.entries(
       node.attribs
     )) {
+      if (name === "name" && tagName !== "a") {
+        throw new Error(
+          `Unsupported attribute: name on ${tagName}`
+        );
+      }
+
       if (!ALLOWED_ATTRIBUTES.has(name)) {
         throw new Error(
           `Unsupported attribute: ${name}`

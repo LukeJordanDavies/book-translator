@@ -2,6 +2,8 @@ import JSZip from "jszip";
 import { XMLParser } from "fast-xml-parser";
 import * as cheerio from "cheerio";
 import path from "node:path";
+import { isTag } from "domhandler";
+import { TRANSLATABLE_XHTML_SELECTOR, isTranslatableXhtmlElement, } from "./complexXhtmlBlockService.js";
 const parser = new XMLParser({
     ignoreAttributes: false,
     attributeNamePrefix: "@_",
@@ -55,9 +57,15 @@ function extractBlocks(xhtml, chapterId, sourcePath) {
     });
     const blocks = [];
     $("body")
-        .find("h1, h2, h3, h4, h5, h6, p")
+        .find(TRANSLATABLE_XHTML_SELECTOR)
         .each((_index, element) => {
-        const tagName = element.tagName.toLowerCase();
+        if (!isTag(element)) {
+            return;
+        }
+        if (!isTranslatableXhtmlElement($, element)) {
+            return;
+        }
+        const tagName = element.name.toLowerCase();
         const type = tagName.startsWith("h")
             ? "heading"
             : "paragraph";

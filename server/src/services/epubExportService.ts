@@ -356,7 +356,18 @@ export async function generateTranslatedEpub(
     `${validation.xhtmlFilesChecked} XHTML files`
   );
 
-  await assertEpubReferences(result);
+  const originalEpub = getOriginalEpub(
+    bookId
+  );
+
+  if (!originalEpub) {
+    throw new Error("BOOK_NOT_FOUND");
+  }
+
+  await assertEpubReferences(
+    result,
+    originalEpub
+  );
 
   return result;
 }

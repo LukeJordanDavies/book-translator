@@ -3,12 +3,17 @@ import path from "node:path";
 import JSZip from "jszip";
 import * as cheerio from "cheerio";
 
+import {
+  inspectEpubNoteIntegrity,
+} from "./epubNoteIntegrityService.js";
+
 export type EpubReferenceIssueKind =
   | "missing_resource"
   | "missing_fragment"
   | "invalid_reference"
   | "unsafe_reference"
-  | "invalid_xhtml_structure";
+  | "invalid_xhtml_structure"
+  | "modified_note_reference";
 
 export interface EpubReferenceIssue {
   kind: EpubReferenceIssueKind;
@@ -300,14 +305,44 @@ export async function inspectEpubReferences(
   };
 }
 
+
 export async function assertEpubReferences(
-  epubBuffer: Buffer
+  epubBuffer: Buffer,
+  originalEpubBuffer?: Buffer
 ): Promise<EpubReferenceReport> {
-  const zip = await JSZip.loadAsync(epubBuffer);
-  const report = await inspectEpubReferences(zip);
+  const zip = await JSZip.loadAsync(
+    epubBuffer
+  );
+
+  const report =
+    await inspectEpubReferences(zip);
+
+  // When the original EPUB is supplied,
+  // compare its footnotes, endnotes,
+  // reference links and return links
+  // with the translated EPUB.
+  if (originalEpubBuffer) {
+    const originalZip =
+      await JSZip.loadAsync(
+        originalEpubBuffer
+      );
+
+    const noteIssues =
+      await inspectEpubNoteIntegrity(
+        originalZip,
+        zip
+      );
+
+    report.issues.push(...noteIssues);
+
+    report.totalIssues +=
+      noteIssues.length;
+  }
 
   if (report.totalIssues > 0) {
-    throw new EpubReferenceValidationError(report);
+    throw new EpubReferenceValidationError(
+      report
+    );
   }
 
   return report;
