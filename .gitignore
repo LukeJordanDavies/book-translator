@@ -41,3 +41,6 @@ lerna-debug.log*
 *.sw?
 
 release-reports/
+
+# Local SQLite database
+server/data/book-translator.sqlite*
