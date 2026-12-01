@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import BookUploader from "./components/BookUploader";
 import BookLibrary from "./components/BookLibrary";
 import TranslationSettings from "./components/TranslationSettings";
@@ -24,7 +24,13 @@ import {
   resolveView,
 } from "./navigation/workspaceNavigation";
 import type { WorkspaceView } from "./navigation/workspaceNavigation";
+import {
+  describeChapterSelection,
+  shouldFocusWorkspaceHeading,
+  workspaceHeadingId,
+} from "./accessibility/workspaceAccessibility";
 import "./AppNavigation.css";
+import "./AccessibilityPolish.css";
 
 interface ContentBlock {
   id: string;
@@ -70,6 +76,8 @@ function App() {
     useState<ParagraphSelection>(null);
   const [translationRefreshKey, setTranslationRefreshKey] = useState(0);
   const bookRequestRef = useRef(0);
+  const workspaceContentRef = useRef<HTMLDivElement | null>(null);
+  const previousViewRef = useRef<WorkspaceView | null>(null);
 
   const view = resolveView(requestedView, selectedBook !== null);
   const chapters = selectedBook?.chapters ?? [];
@@ -88,6 +96,18 @@ function App() {
     1,
   );
   const settingsKey = `${translationSettings.targetLanguage}-${translationSettings.style}-${translationSettings.contextMode}`;
+
+  // Announce a change of workspace view by moving focus to its heading.
+  // Do not move focus on the first render or during routine job-status polling.
+  useEffect(() => {
+    if (shouldFocusWorkspaceHeading(previousViewRef.current, view)) {
+      const heading = workspaceContentRef.current?.querySelector<HTMLElement>(
+        `#${workspaceHeadingId(view)}`,
+      );
+      heading?.focus();
+    }
+    previousViewRef.current = view;
+  }, [view]);
 
   function handleBookUploaded() {
     setLibraryRefreshKey((previous) => previous + 1);
@@ -147,6 +167,9 @@ function App() {
 
   return (
     <main className="app-shell" id="main-content">
+      <a className="app-skip-link" href="#workspace-content">
+        Skip to workspace content
+      </a>
       <header className="app-header">
         <div className="app-brand">
           <span className="app-brand-mark" aria-hidden="true">BT</span>
@@ -185,7 +208,12 @@ function App() {
         ))}
       </nav>
 
-      <div className="app-content">
+      <div className="app-content" id="workspace-content" ref={workspaceContentRef} tabIndex={-1}>
+        {selectedBook && (
+          <p className="app-visually-hidden" role="status" aria-live="polite" aria-atomic="true">
+            {describeChapterSelection(activeChapter?.title ?? null, selectedChapter, chapters.length)}
+          </p>
+        )}
         {loadingBook && <p role="status" className="app-notice">Opening book…</p>}
         {error !== null && (
           <RecoveryNotice
@@ -209,9 +237,9 @@ function App() {
         )}
 
         {view === "library" && (
-          <section className="app-view" aria-labelledby="view-title">
+          <section className="app-view" aria-labelledby={workspaceHeadingId("library")}>
             <div className="app-view-heading">
-              <h2 id="view-title">Your library</h2>
+              <h2 id={workspaceHeadingId("library")} tabIndex={-1}>Your library</h2>
               <p>Upload an EPUB or select an existing book to continue translating.</p>
             </div>
             <BookUploader onBookUploaded={handleBookUploaded} />
@@ -287,9 +315,9 @@ function App() {
             )}
 
             {(
-              <section className="app-view" aria-labelledby="translate-view-title" hidden={view !== "translate"}>
+              <section className="app-view" aria-labelledby={workspaceHeadingId("translate")} hidden={view !== "translate"}>
                 <div className="app-view-heading">
-                  <h2 id="translate-view-title">Translate</h2>
+                  <h2 id={workspaceHeadingId("translate")} tabIndex={-1}>Translate</h2>
                   <p>Choose your language and style, then translate the whole book or a section.</p>
                 </div>
                 <TranslationSettings
@@ -367,9 +395,9 @@ function App() {
             )}
 
             {(
-              <section className="app-view" aria-labelledby="review-view-title" hidden={view !== "review"}>
+              <section className="app-view" aria-labelledby={workspaceHeadingId("review")} hidden={view !== "review"}>
                 <div className="app-view-heading">
-                  <h2 id="review-view-title">Review translations</h2>
+                  <h2 id={workspaceHeadingId("review")} tabIndex={-1}>Review translations</h2>
                   <p>Read the original and translation side by side, and make protected manual corrections.</p>
                 </div>
                 {activeChapter ? (
@@ -395,9 +423,9 @@ function App() {
             )}
 
             {view === "quality" && (
-              <section className="app-view" aria-labelledby="view-title">
+              <section className="app-view" aria-labelledby={workspaceHeadingId("quality")}>
                 <div className="app-view-heading">
-                  <h2 id="view-title">Quality checks</h2>
+                  <h2 id={workspaceHeadingId("quality")} tabIndex={-1}>Quality checks</h2>
                   <p>Review outstanding quality warnings before you export.</p>
                 </div>
                 <TranslationQualityReport
@@ -415,9 +443,9 @@ function App() {
             )}
 
             {view === "export" && (
-              <section className="app-view" aria-labelledby="view-title">
+              <section className="app-view" aria-labelledby={workspaceHeadingId("export")}>
                 <div className="app-view-heading">
-                  <h2 id="view-title">Export EPUB</h2>
+                  <h2 id={workspaceHeadingId("export")} tabIndex={-1}>Export EPUB</h2>
                   <p>Confirm readiness, then download the translated book.</p>
                 </div>
                 <ExportReadinessGate

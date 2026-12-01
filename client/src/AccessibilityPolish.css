@@ -1,0 +1,151 @@
+/* Milestone 16 Step 4 — responsive and keyboard accessibility improvements.
+   Imported after AppNavigation.css. Retains the existing visual identity. */
+.app-shell, .app-shell * { box-sizing: border-box; }
+.app-shell { min-width: 0; }
+.app-shell :where(section, article, form, fieldset, div, nav, aside) { min-width: 0; }
+.app-shell :where(p, li, h1, h2, h3, h4, strong, label) { overflow-wrap: anywhere; }
+.app-shell :where(img, svg, video) { max-width: 100%; height: auto; }
+.app-shell :where(input, textarea, select) { max-width: 100%; }
+
+/* Skip link stays hidden until a keyboard user tabs to it. */
+.app-skip-link {
+  position: absolute;
+  z-index: 100;
+  left: 1rem;
+  top: -10rem;
+  display: inline-block;
+  padding: .75rem 1rem;
+  border: 3px solid #1d4ed8;
+  border-radius: .5rem;
+  background: #fff;
+  color: #111827;
+  text-decoration: underline;
+  font-weight: 700;
+}
+.app-skip-link:focus, .app-skip-link:focus-visible { top: .75rem; }
+
+.app-visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* Keep keyboard focus visible on every actionable control, including editor textareas. */
+.app-shell :where(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 3px solid #7c3aed;
+  outline-offset: 3px;
+}
+.app-shell :where(h2[tabindex="-1"]):focus {
+  outline: 2px dashed #7c3aed;
+  outline-offset: .25rem;
+}
+
+/* Comfortable touch targets; inputs use >=16px to avoid zoom on iOS. */
+.app-shell :where(button, select, input:not([type="checkbox"]):not([type="radio"]), textarea, .app-text-button),
+.app-shell :where(.review-reader button, .recovery-notice button) {
+  min-height: 44px;
+}
+.app-shell :where(input, textarea, select) { font-size: max(1rem, 16px); }
+.app-shell summary { min-height: 44px; display: list-item; align-content: center; }
+.app-shell .app-text-button { padding-inline: .25rem; }
+
+/* Long book names, translations, and error messages should reflow rather than widen the viewport. */
+.app-shell .app-current-book strong {
+  white-space: normal;
+  text-overflow: clip;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+.app-shell .job-status-panel,
+.app-shell .review-reader,
+.app-shell .recovery-notice,
+.app-shell .app-book-overview {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.app-shell .review-reader__comparison,
+.app-shell .review-reader__toolbar,
+.app-shell .app-chapter-navigation { min-width: 0; }
+.app-shell .review-reader__editor textarea { min-height: 7rem; }
+.app-shell .review-reader__source,
+.app-shell .review-reader__target { min-width: 0; overflow-wrap: anywhere; }
+.app-shell .app-content { scroll-margin-top: 1rem; }
+
+/* Better small laptop / tablet layout. */
+@media (max-width: 900px) {
+  .app-shell .app-book-overview { align-items: flex-start; }
+  .app-shell .review-reader__comparison { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .review-reader__source {
+    border-right: 0;
+    border-bottom: 1px solid var(--border, #e5e7eb);
+  }
+  .app-shell .review-reader__toolbar label { flex-basis: min(100%, 14rem); }
+}
+
+/* No horizontal page scroll at mobile widths; navigation wraps into 2 columns. */
+@media (max-width: 560px) {
+  .app-shell .app-header { padding: 1rem .75rem; flex-direction: column; align-items: stretch; }
+  .app-shell .app-brand { align-items: flex-start; }
+  .app-shell .app-current-book { max-width: 100%; align-items: flex-start; }
+  .app-shell .app-current-book strong { text-align: start; }
+  .app-shell .app-navigation {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: .4rem;
+    padding: .65rem .75rem;
+  }
+  .app-shell .app-nav-button {
+    flex: 1 1 calc(50% - .4rem);
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+    padding: .6rem .4rem;
+    text-align: center;
+  }
+  .app-shell .app-content { padding: 1rem .75rem 2rem; }
+  .app-shell .app-book-overview,
+  .app-shell .app-chapter-navigation,
+  .app-shell .app-next-action { padding: .9rem; }
+  .app-shell .app-chapter-picker,
+  .app-shell .app-chapter-picker select { flex-basis: 100%; max-width: 100%; }
+  .app-shell .app-chapter-actions { width: 100%; }
+  .app-shell .app-chapter-position { flex-basis: 100%; }
+  .app-shell .app-chapter-actions button { flex: 1 1 0; }
+  .app-shell .app-next-action button { width: 100%; }
+  .app-shell .review-reader { padding: .75rem; margin-block: 1rem; }
+  .app-shell .review-reader__toolbar label { flex-basis: 100%; }
+  .app-shell .review-reader__mode { width: 100%; }
+  .app-shell .review-reader__mode button { flex: 1 1 0; }
+  .app-shell .review-reader__source,
+  .app-shell .review-reader__target { padding: .8rem; }
+  .app-shell .review-reader__edit-actions button { flex: 1 1 100%; }
+  .app-shell .job-status-actions,
+  .app-shell .recovery-notice-action { width: 100%; }
+  .app-shell .job-status-actions button { flex: 1 1 100%; }
+  .app-shell .app-disclosure { padding: .75rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell *, .app-shell *::before, .app-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Retain borders and focus indicators in Windows high contrast mode. */
+@media (forced-colors: active) {
+  .app-shell :where(a, button, input, textarea, select, summary):focus-visible {
+    outline: 3px solid Highlight;
+  }
+  .app-shell .app-nav-button.is-current { border: 2px solid Highlight; }
+  .app-skip-link { border-color: Highlight; }
+}
