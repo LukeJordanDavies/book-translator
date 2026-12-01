@@ -11,6 +11,10 @@ import {
   inspectEpubImageIntegrity,
 } from "./epubImageIntegrityService.js";
 
+import {
+  inspectEpubNavigationMetadataIntegrity,
+} from "./epubNavigationMetadataIntegrityService.js";
+
 export type EpubReferenceIssueKind =
   | "missing_resource"
   | "missing_fragment"
@@ -18,7 +22,8 @@ export type EpubReferenceIssueKind =
   | "unsafe_reference"
   | "invalid_xhtml_structure"
   | "modified_note_reference"
-  | "modified_image_reference";
+  | "modified_image_reference"
+  | "modified_navigation_metadata";
 
 export interface EpubReferenceIssue {
   kind: EpubReferenceIssueKind;
@@ -313,7 +318,8 @@ export async function inspectEpubReferences(
 
 export async function assertEpubReferences(
   epubBuffer: Buffer,
-  originalEpubBuffer?: Buffer
+  originalEpubBuffer?: Buffer,
+  targetLanguage?: string
 ): Promise<EpubReferenceReport> {
   const zip = await JSZip.loadAsync(
     epubBuffer
@@ -352,6 +358,22 @@ export async function assertEpubReferences(
     report.issues.push(...imageIssues);
 
     report.totalIssues += imageIssues.length;
+
+    if (targetLanguage) {
+      const navigationIssues =
+        await inspectEpubNavigationMetadataIntegrity(
+          originalZip,
+          zip,
+          targetLanguage
+        );
+
+      report.issues.push(
+        ...navigationIssues
+      );
+
+      report.totalIssues +=
+        navigationIssues.length;
+    }
   }
 
   if (report.totalIssues > 0) {

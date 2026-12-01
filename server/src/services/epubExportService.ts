@@ -366,10 +366,9 @@ export async function generateTranslatedEpub(
 
   await assertEpubReferences(
     result,
-    originalEpub
+    originalEpub,
+    settings.targetLanguage
   );
 
   return result;
 }
-
-
