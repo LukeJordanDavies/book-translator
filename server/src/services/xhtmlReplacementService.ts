@@ -125,6 +125,7 @@ export function replaceXhtmlParagraphs(
       "td",
       "caption",
       "div",
+      "figcaption",
     ]);
 
     const actualTag = element.name.toLowerCase();

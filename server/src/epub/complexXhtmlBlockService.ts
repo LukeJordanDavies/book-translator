@@ -7,12 +7,12 @@ import type { Element } from "domhandler";
  */
 export const TRANSLATABLE_XHTML_SELECTOR = [
   "h1", "h2", "h3", "h4", "h5", "h6", "p",
-  "blockquote", "li", "dt", "dd", "th", "td", "caption", "div",
+  "blockquote", "li", "dt", "dd", "th", "td", "caption", "div", "figcaption",
 ].join(", ");
 
 const TRANSLATABLE_TAGS = new Set([
   "h1", "h2", "h3", "h4", "h5", "h6", "p",
-  "blockquote", "li", "dt", "dd", "th", "td", "caption", "div",
+  "blockquote", "li", "dt", "dd", "th", "td", "caption", "div", "figcaption",
 ]);
 
 // These elements introduce block-level layout or separate content.

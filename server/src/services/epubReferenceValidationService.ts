@@ -7,13 +7,18 @@ import {
   inspectEpubNoteIntegrity,
 } from "./epubNoteIntegrityService.js";
 
+import {
+  inspectEpubImageIntegrity,
+} from "./epubImageIntegrityService.js";
+
 export type EpubReferenceIssueKind =
   | "missing_resource"
   | "missing_fragment"
   | "invalid_reference"
   | "unsafe_reference"
   | "invalid_xhtml_structure"
-  | "modified_note_reference";
+  | "modified_note_reference"
+  | "modified_image_reference";
 
 export interface EpubReferenceIssue {
   kind: EpubReferenceIssueKind;
@@ -337,6 +342,16 @@ export async function assertEpubReferences(
 
     report.totalIssues +=
       noteIssues.length;
+
+    const imageIssues =
+      await inspectEpubImageIntegrity(
+        originalZip,
+        zip
+      );
+
+    report.issues.push(...imageIssues);
+
+    report.totalIssues += imageIssues.length;
   }
 
   if (report.totalIssues > 0) {
@@ -344,7 +359,7 @@ export async function assertEpubReferences(
       report
     );
   }
-
+  
   return report;
 }
 
