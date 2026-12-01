@@ -1,0 +1,2 @@
+# Add this line to the EXISTING root .gitignore (do not replace it):
+release-reports/
