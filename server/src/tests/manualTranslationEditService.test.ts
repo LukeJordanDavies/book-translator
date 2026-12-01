@@ -24,6 +24,7 @@ function fixture(html = "Bonjour tout le monde.") {
       context_mode TEXT NOT NULL,
       translated_text TEXT NOT NULL,
       translated_html TEXT,
+      is_manual_edit INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
   `);

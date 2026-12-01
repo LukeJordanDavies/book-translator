@@ -177,8 +177,14 @@ export function createManualTranslationEditService(
 
     const result = connection.prepare(`
       UPDATE translations
-      SET translated_text = ?, translated_html = ?, created_at = CURRENT_TIMESTAMP
-      WHERE id = ? AND translated_html = ? AND translated_text = ?
+      SET
+        translated_text = ?,
+        translated_html = ?,
+        is_manual_edit = 1,
+        created_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+        AND translated_html = ?
+        AND translated_text = ?
     `).run(
       translatedText,
       translatedHtml,

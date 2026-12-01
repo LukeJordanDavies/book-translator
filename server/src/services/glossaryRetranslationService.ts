@@ -148,6 +148,7 @@ export function createGlossaryRetranslationService(
         AND t.target_language = ?
         AND t.style = ?
         AND t.context_mode = ?
+        AND t.is_manual_edit = 0
       ORDER BY c.position, cb.position
     `).all(
       bookId,
@@ -351,6 +352,7 @@ export function createGlossaryRetranslationService(
               AND target_language = ?
               AND style = ?
               AND context_mode = ?
+              AND is_manual_edit = 0
           `).run(
             translated.translatedText,
             translated.translatedHtml,

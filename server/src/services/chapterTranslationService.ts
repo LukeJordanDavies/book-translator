@@ -75,7 +75,7 @@ export async function translateChapterBatch(
       chapterContext
     );
 
-    saveTranslation(
+    const persisted = saveTranslation(
       {
         blockId: block.id,
         targetLanguage: settings.targetLanguage,
@@ -86,7 +86,7 @@ export async function translateChapterBatch(
       result.translatedHtml
     );
 
-    saved.set(block.id, result.translatedText);
+    saved.set(block.id, persisted.translated_text);
   }
 
   const completed = blocks.filter((block) =>

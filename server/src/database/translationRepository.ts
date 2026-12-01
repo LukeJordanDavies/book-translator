@@ -10,6 +10,7 @@ export interface SavedTranslation {
   translated_text: string;
   translated_html: string | null;
   created_at: string;
+  is_manual_edit: number;
 }
 
 interface TranslationKey {
@@ -47,9 +48,10 @@ connection: typeof db = db
 export function saveTranslation(
   options: TranslationKey,
   translatedText: string,
-  translatedHtml: string | null = null
+  translatedHtml: string | null = null,
+  connection: typeof db = db
 ): SavedTranslation {
-  db.prepare(`
+  connection.prepare(`
     INSERT INTO translations (
       block_id,
       target_language,
@@ -69,6 +71,7 @@ export function saveTranslation(
       translated_text = excluded.translated_text,
       translated_html = excluded.translated_html,
       created_at = CURRENT_TIMESTAMP
+    WHERE translations.is_manual_edit = 0
   `).run(
     options.blockId,
     options.targetLanguage,
@@ -78,7 +81,7 @@ export function saveTranslation(
     translatedHtml
   );
 
-  const saved = getTranslation(options);
+  const saved = getTranslation(options, connection);
 
   if (!saved) {
     throw new Error(

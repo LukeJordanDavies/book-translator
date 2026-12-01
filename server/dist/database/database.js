@@ -98,6 +98,16 @@ if (!hasTranslatedHtml) {
   `);
     console.log("Database updated: added translated_html column");
 }
+const hasManualEditFlag = translationColumns.some((column) => column.name === "is_manual_edit");
+if (!hasManualEditFlag) {
+    db.exec(`
+    ALTER TABLE translations
+    ADD COLUMN is_manual_edit
+      INTEGER NOT NULL DEFAULT 0
+      CHECK (is_manual_edit IN (0, 1))
+  `);
+    console.log("Database updated: added manual translation protection");
+}
 db.exec(`
   CREATE TABLE IF NOT EXISTS book_translation_jobs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

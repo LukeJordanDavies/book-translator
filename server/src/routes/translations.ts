@@ -226,15 +226,14 @@ router.post("/", async (req, res) => {
 
         // Keep the lock until the completed
         // translation has been saved.
-        saveTranslation(
+        const persisted = saveTranslation(
           key,
           result.translatedText,
           result.translatedHtml
         );
 
         res.json({
-          translatedText:
-            result.translatedText,
+          translatedText: persisted.translated_text,
           cached: false,
         });
       }

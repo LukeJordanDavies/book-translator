@@ -46,6 +46,7 @@ function createTestDatabase() {
       context_mode TEXT NOT NULL,
       translated_text TEXT NOT NULL,
       translated_html TEXT,
+      is_manual_edit INTEGER NOT NULL DEFAULT 0,
       UNIQUE (
         block_id,
         target_language,
