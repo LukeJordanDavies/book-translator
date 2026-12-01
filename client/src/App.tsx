@@ -8,6 +8,8 @@ import ChapterReader from "./components/ChapterReader";
 import EpubExporter from "./components/EpubExporter";
 import FullBookTranslator from "./components/FullBookTranslator";
 import TranslationJobStatusBar from "./components/TranslationJobStatusBar";
+import RecoveryNotice from "./components/RecoveryNotice";
+import { apiErrorFromResponse } from "./errors/recoveryGuidance";
 import GlossaryEditor from "./components/GlossaryEditor";
 import GlossaryRetranslation from "./components/GlossaryRetranslation";
 import TranslationQualityReport from "./components/TranslationQualityReport";
@@ -56,7 +58,8 @@ function App() {
   const [selectedChapter, setSelectedChapter] = useState<number | null>(null);
   const [requestedView, setRequestedView] = useState<WorkspaceView>("library");
   const [loadingBook, setLoadingBook] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [failedBookId, setFailedBookId] = useState<number | null>(null);
   const [translationSettings, setTranslationSettings] =
     useState<TranslationOptions>({
       targetLanguage: "French",
@@ -104,12 +107,13 @@ function App() {
   async function handleSelectBook(bookId: number) {
     const requestId = ++bookRequestRef.current;
     setLoadingBook(true);
-    setError("");
+    setError(null);
+    setFailedBookId(null);
 
     try {
       const response = await fetch(`/api/books/${bookId}`);
       if (!response.ok) {
-        throw new Error(`Failed to load book (${response.status})`);
+        throw await apiErrorFromResponse(response);
       }
       const book: Book = await response.json();
       if (requestId !== bookRequestRef.current) return;
@@ -117,13 +121,15 @@ function App() {
         throw new Error("The book contains an invalid chapter list.");
       }
       setSelectedBook(book);
+      setFailedBookId(null);
       setSelectedChapter(initialChapterIndex(book.chapters.length));
       setParagraphToTranslate(null);
       setTranslationRefreshKey((previous) => previous + 1);
       setRequestedView("translate");
     } catch (caught) {
       if (requestId !== bookRequestRef.current) return;
-      setError(caught instanceof Error ? caught.message : "Something went wrong");
+      setError(caught);
+      setFailedBookId(bookId);
     } finally {
       if (requestId === bookRequestRef.current) setLoadingBook(false);
     }
@@ -181,7 +187,16 @@ function App() {
 
       <div className="app-content">
         {loadingBook && <p role="status" className="app-notice">Opening book…</p>}
-        {error && <p role="alert" className="app-error">{error}</p>}
+        {error !== null && (
+          <RecoveryNotice
+            error={error}
+            context="book"
+            onRetry={failedBookId !== null && !loadingBook
+              ? () => { void handleSelectBook(failedBookId); }
+              : undefined}
+            onDismiss={() => { setError(null); setFailedBookId(null); }}
+          />
+        )}
 
         {selectedBook && (
           <TranslationJobStatusBar

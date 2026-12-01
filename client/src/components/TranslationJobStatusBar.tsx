@@ -6,6 +6,8 @@ import {
   type JobSnapshot,
 } from "../navigation/jobProgressPresentation";
 import "./TranslationJobStatusBar.css";
+import RecoveryNotice from "./RecoveryNotice";
+import { apiErrorFromResponse } from "../errors/recoveryGuidance";
 
 interface TranslationJobStatusBarProps {
   bookId: number;
@@ -26,7 +28,7 @@ export default function TranslationJobStatusBar({
 }: TranslationJobStatusBarProps) {
   const [snapshot, setSnapshot] = useState<JobSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
 
@@ -55,13 +57,7 @@ export default function TranslationJobStatusBar({
           { signal: controller.signal },
         );
         if (!response.ok) {
-          const data: unknown = await response.json().catch(() => null);
-          const body = data !== null && typeof data === "object" && "error" in data
-            ? (data as {error?: unknown}).error
-            : null;
-          throw new Error(
-            typeof body === "string" ? body : `Progress request failed (${response.status}).`,
-          );
+          throw await apiErrorFromResponse(response);
         }
         const result = parseJobSnapshot(await response.json());
         if (!active) return;
@@ -71,12 +67,10 @@ export default function TranslationJobStatusBar({
         }
         setSnapshot(result);
         setLastUpdated(new Date());
-        setError("");
+        setError(null);
       } catch (caught) {
         if (!active || controller.signal.aborted) return;
-        setError(
-          caught instanceof Error ? caught.message : "Unable to refresh translation progress.",
-        );
+        setError(caught);
       } finally {
         inFlight = false;
         if (active) {
@@ -113,7 +107,7 @@ export default function TranslationJobStatusBar({
 
   const presentation = snapshot ? presentJobProgress(snapshot) : null;
   const progress = snapshot?.progress;
-  const isStale = Boolean(error && snapshot);
+  const isStale = error !== null && snapshot !== null;
 
   return (
     <section className="job-status-panel" aria-label="Book translation progress">
@@ -161,8 +155,13 @@ export default function TranslationJobStatusBar({
           {presentation.state === "running" && presentation.nextSection !== null && (
             <p className="job-status-hint">Next unfinished section: {presentation.nextSection}</p>
           )}
-          {presentation.error && (
-            <p className="job-status-job-error" role="alert">Job error: {presentation.error}</p>
+          {presentation.state === "failed" && (
+            <RecoveryNotice
+              error={new Error(presentation.error ?? "Translation stopped")}
+              context="job"
+              jobFailed
+              onOpenTranslate={onOpenTranslate}
+            />
           )}
           {progress.chapters.length > 0 && (
             <details className="job-status-sections">
@@ -183,11 +182,14 @@ export default function TranslationJobStatusBar({
         </>
       )}
 
-      {error && (
-        <p className="job-status-fetch-error" role="alert">
-          {isStale ? "Unable to refresh status. Showing the last saved snapshot: " : "Unable to load progress: "}
-          {error}
-        </p>
+      {error !== null && (
+        <RecoveryNotice
+          error={error}
+          context="progress"
+          stale={isStale}
+          onRetry={() => setRefreshVersion((version) => version + 1)}
+          onOpenTranslate={onOpenTranslate}
+        />
       )}
       {lastUpdated && (
         <p className="job-status-updated">
