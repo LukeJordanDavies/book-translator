@@ -1,0 +1,183 @@
+.review-reader {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 2rem auto;
+  padding: 1.25rem;
+  text-align: left;
+  color: var(--text-h);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.review-reader__heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.review-reader__heading h2 { margin: 0 0 0.3rem; }
+.review-reader__subheading,
+.review-reader__summary,
+.review-reader__result-count {
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.review-reader__progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin: 1rem 0 1.5rem;
+  accent-color: var(--accent);
+}
+
+.review-reader__toolbar {
+  display: flex;
+  align-items: end;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.review-reader__toolbar label {
+  display: flex;
+  flex: 1 1 190px;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.review-reader__toolbar input,
+.review-reader__toolbar select {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 0.65rem;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+}
+
+.review-reader__mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.review-reader button {
+  cursor: pointer;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font: inherit;
+  color: var(--text-h);
+  background: var(--bg);
+}
+
+.review-reader button[aria-pressed="true"] {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+}
+
+.review-reader button:focus-visible,
+.review-reader input:focus-visible,
+.review-reader select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.review-reader button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.review-reader__result-count { margin: 1.15rem 0 0.7rem; }
+.review-reader__passages { display: grid; gap: 0.9rem; }
+
+.review-reader__passage {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.review-reader__passage-head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent-bg);
+  font-size: 0.82rem;
+}
+
+.review-reader__passage-head button { margin-left: auto; }
+.review-reader__status {
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.review-reader__status--ready { color: #1c7853; }
+.review-reader__status--missing { color: #a05a0d; }
+
+.review-reader__comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.review-reader__source,
+.review-reader__target {
+  min-width: 0;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+
+.review-reader__source { border-right: 1px solid var(--border); }
+.review-reader__target { background: color-mix(in srgb, var(--text-h) 3%, var(--bg)); }
+.review-reader__column-label {
+  margin: 0 0 0.7rem;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+  color: var(--text);
+}
+
+.review-reader__text,
+.review-reader__source h4,
+.review-reader__target h4 {
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.review-reader__placeholder { color: var(--text); font-style: italic; }
+.review-reader__empty { padding: 1.2rem; border: 1px dashed var(--border); border-radius: 8px; }
+.review-reader__navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.7rem;
+  flex-wrap: wrap;
+}
+
+.review-reader__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .review-reader { padding: 0.75rem; }
+  .review-reader__comparison { grid-template-columns: minmax(0, 1fr); }
+  .review-reader__source { border-right: 0; border-bottom: 1px solid var(--border); }
+  .review-reader__navigation { justify-content: center; }
+}

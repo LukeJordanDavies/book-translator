@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 
-import type {
-  TranslationOptions,
-} from "./TranslationSettings";
+import type { TranslationOptions } from "./TranslationSettings";
+import "./ChapterReader.css";
 
 interface ContentBlock {
   id: string;
@@ -26,7 +25,14 @@ interface SavedTranslation {
   translatedText: string;
 }
 
-function ChapterReader({
+type ReviewFilter = "all" | "translated" | "missing";
+type ReviewMode = "all" | "focus";
+
+function hasTranslation(value: string | undefined): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+export default function ChapterReader({
   bookId,
   chapterId,
   chapterTitle,
@@ -34,18 +40,23 @@ function ChapterReader({
   settings,
   refreshKey,
 }: ChapterReaderProps) {
-  const [translations, setTranslations] = useState<
-    Record<number, string>
-  >({});
-
+  const [translations, setTranslations] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState<ReviewFilter>("all");
+  const [search, setSearch] = useState("");
+  const [mode, setMode] = useState<ReviewMode>("all");
+  const [focusedBlockId, setFocusedBlockId] = useState<number | null>(null);
 
-  const {
-    targetLanguage,
-    style,
-    contextMode,
-  } = settings;
+  const { targetLanguage, style, contextMode } = settings;
+
+  // Reset the review controls when the user opens another chapter.
+  useEffect(() => {
+    setFilter("all");
+    setSearch("");
+    setMode("all");
+    setFocusedBlockId(null);
+  }, [bookId, chapterId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,32 +79,20 @@ function ChapterReader({
         );
 
         if (!response.ok) {
-          throw new Error(
-            "Failed to load chapter translations"
-          );
+          throw new Error(`Could not load chapter translations (${response.status})`);
         }
 
-        const data: {
-          translations: SavedTranslation[];
-        } = await response.json();
-
+        const data: { translations: SavedTranslation[] } = await response.json();
         if (controller.signal.aborted) return;
 
-        const translationMap: Record<number, string> = {};
-
+        const nextTranslations: Record<number, string> = {};
         for (const item of data.translations) {
-          translationMap[item.blockId] =
-            item.translatedText;
+          nextTranslations[item.blockId] = item.translatedText;
         }
-
-        setTranslations(translationMap);
-      } catch (error) {
+        setTranslations(nextTranslations);
+      } catch (caught) {
         if (!controller.signal.aborted) {
-          setError(
-            error instanceof Error
-              ? error.message
-              : "Something went wrong"
-          );
+          setError(caught instanceof Error ? caught.message : "Could not load translations");
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -102,100 +101,202 @@ function ChapterReader({
       }
     }
 
-    loadTranslations();
-
+    void loadTranslations();
     return () => controller.abort();
-  }, [
-    bookId,
-    chapterId,
-    targetLanguage,
-    style,
-    contextMode,
-    refreshKey,
-  ]);
+  }, [bookId, chapterId, targetLanguage, style, contextMode, refreshKey]);
 
-  const paragraphs = blocks.filter(
-    (block) => block.type === "paragraph"
-  );
-
-  const translatedCount = paragraphs.filter(
-    (block) =>
-      translations[block.databaseId] !== undefined
+  // Keep one stable row for every source block. Never infer completion
+  // from a missing or whitespace-only saved translation.
+  const reviewBlocks = blocks.filter((block) => block.text.trim().length > 0);
+  const total = reviewBlocks.length;
+  const translatedCount = reviewBlocks.filter((block) =>
+    hasTranslation(translations[block.databaseId])
   ).length;
+  const missingCount = total - translatedCount;
+  const percent = total === 0 ? 100 : Math.round((translatedCount / total) * 100);
 
-  const percentage =
-    paragraphs.length === 0
-      ? 100
-      : Math.round(
-          (translatedCount / paragraphs.length) * 100
-        );
+  const query = search.trim().toLocaleLowerCase();
+  const visibleBlocks = reviewBlocks.filter((block) => {
+    const translated = hasTranslation(translations[block.databaseId]);
+    if (filter === "translated" && !translated) return false;
+    if (filter === "missing" && translated) return false;
+    if (!query) return true;
+
+    return (
+      block.text.toLocaleLowerCase().includes(query) ||
+      (translations[block.databaseId] ?? "").toLocaleLowerCase().includes(query)
+    );
+  });
+
+  // If filters remove the currently focused block, show the first match.
+  const foundIndex = visibleBlocks.findIndex(
+    (block) => block.databaseId === focusedBlockId
+  );
+  const focusIndex = foundIndex >= 0 ? foundIndex : 0;
+  const focusedBlock = visibleBlocks[focusIndex];
+
+  function showFocused(blockId: number) {
+    setFocusedBlockId(blockId);
+    setMode("focus");
+  }
+
+  function renderPassage(block: ContentBlock, position: number, focusAction: boolean) {
+    const translated = translations[block.databaseId];
+    const complete = hasTranslation(translated);
+    const blockNumber = reviewBlocks.findIndex(
+      (item) => item.databaseId === block.databaseId
+    ) + 1;
+
+    return (
+      <article className="review-reader__passage" key={block.databaseId}>
+        <header className="review-reader__passage-head">
+          <span>Passage {blockNumber} of {total}</span>
+          <span className={complete ? "review-reader__status review-reader__status--ready" : "review-reader__status review-reader__status--missing"}>
+            {complete ? "Translated" : "Needs translation"}
+          </span>
+          {focusAction && (
+            <button type="button" onClick={() => showFocused(block.databaseId)}>
+              Focus on passage
+            </button>
+          )}
+        </header>
+
+        <div className="review-reader__comparison">
+          <div className="review-reader__source">
+            <p className="review-reader__column-label">Original</p>
+            {block.type === "heading" ? (
+              <h4>{block.text}</h4>
+            ) : (
+              <p className="review-reader__text">{block.text}</p>
+            )}
+          </div>
+          <div className="review-reader__target">
+            <p className="review-reader__column-label">{targetLanguage} translation</p>
+            {complete ? (
+              block.type === "heading" ? (
+                <h4>{translated}</h4>
+              ) : (
+                <p className="review-reader__text">{translated}</p>
+              )
+            ) : (
+              <p className="review-reader__placeholder">No saved translation yet.</p>
+            )}
+          </div>
+        </div>
+        {position >= 0 && <span className="review-reader__visually-hidden">Review item {position + 1}</span>}
+      </article>
+    );
+  }
 
   return (
-    <section className="chapter-reader">
-      <h2>{chapterTitle}</h2>
+    <section className="review-reader" aria-label={`Translation review: ${chapterTitle}`}>
+      <div className="review-reader__heading">
+        <div>
+          <h2>Translation review</h2>
+          <p className="review-reader__subheading">{chapterTitle} · {targetLanguage} · {style}</p>
+        </div>
+        <p className="review-reader__summary" aria-live="polite">
+          {translatedCount} of {total} passages translated · {missingCount} remaining
+        </p>
+      </div>
 
-      <p>
-        Translation: {targetLanguage} ({style})
-      </p>
-
-      {loading && <p>Loading translations...</p>}
-
+      {loading && <p role="status">Loading saved translations…</p>}
       {error && <p role="alert">{error}</p>}
 
       {!loading && !error && (
         <>
-          <p>
-            {translatedCount} of {paragraphs.length}
-            {" "}paragraphs translated ({percentage}%)
-          </p>
-
           <progress
+            className="review-reader__progress"
             value={translatedCount}
-            max={paragraphs.length || 1}
+            max={total || 1}
+            aria-label={`Chapter translation progress: ${percent}%`}
           />
 
-          <div className="chapter-reader-grid">
-            <h3>Original</h3>
-            <h3>Translation — {targetLanguage}</h3>
+          <div className="review-reader__toolbar">
+            <label>
+              Find passage
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setFocusedBlockId(null);
+                }}
+                placeholder="Search either language"
+              />
+            </label>
 
-            {blocks.map((block) => {
-              const translation =
-                translations[block.databaseId];
+            <label>
+              Show passages
+              <select
+                value={filter}
+                onChange={(event) => {
+                  setFilter(event.target.value as ReviewFilter);
+                  setFocusedBlockId(null);
+                }}
+              >
+                <option value="all">All</option>
+                <option value="translated">Translated only</option>
+                <option value="missing">Needs translation</option>
+              </select>
+            </label>
 
-              return (
-                <div
-                  className="chapter-reader-row"
-                  key={block.id}
-                >
-                  <div className="reader-original">
-                    {block.type === "heading" ? (
-                      <h4>{block.text}</h4>
-                    ) : (
-                      <p>{block.text}</p>
-                    )}
-                  </div>
-
-                  <div className="reader-translation">
-                    {translation !== undefined ? (
-                      <p>{translation}</p>
-                    ) : block.type === "heading" ? (
-                      <p className="reader-placeholder">
-                        Heading not translated yet
-                      </p>
-                    ) : (
-                      <p className="reader-placeholder">
-                        Not translated yet
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+            <div className="review-reader__mode" role="group" aria-label="Review view">
+              <button
+                type="button"
+                aria-pressed={mode === "all"}
+                onClick={() => setMode("all")}
+              >
+                All passages
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "focus"}
+                onClick={() => setMode("focus")}
+              >
+                Focused view
+              </button>
+            </div>
           </div>
+
+          <p className="review-reader__result-count" role="status">
+            Showing {visibleBlocks.length} of {total} passages
+          </p>
+
+          {visibleBlocks.length === 0 ? (
+            <p className="review-reader__empty">
+              {total === 0
+                ? "This chapter contains no reviewable text blocks."
+                : "No passages match the current filter or search."}
+            </p>
+          ) : mode === "focus" && focusedBlock ? (
+            <>
+              <div className="review-reader__navigation" aria-label="Passage navigation">
+                <button
+                  type="button"
+                  disabled={focusIndex === 0}
+                  onClick={() => setFocusedBlockId(visibleBlocks[focusIndex - 1].databaseId)}
+                >
+                  Previous passage
+                </button>
+                <span aria-live="polite">Match {focusIndex + 1} of {visibleBlocks.length}</span>
+                <button
+                  type="button"
+                  disabled={focusIndex === visibleBlocks.length - 1}
+                  onClick={() => setFocusedBlockId(visibleBlocks[focusIndex + 1].databaseId)}
+                >
+                  Next passage
+                </button>
+              </div>
+              {renderPassage(focusedBlock, focusIndex, false)}
+            </>
+          ) : (
+            <div className="review-reader__passages">
+              {visibleBlocks.map((block, index) => renderPassage(block, index, true))}
+            </div>
+          )}
         </>
       )}
     </section>
   );
 }
-
-export default ChapterReader;
