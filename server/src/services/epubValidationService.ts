@@ -46,7 +46,8 @@ function resolveEpubPath(
 }
 
 export async function validateEpub(
-  epubBuffer: Buffer
+  epubBuffer: Buffer,
+  allowInvalidXhtml = false
 ): Promise<EpubValidationResult> {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -219,7 +220,11 @@ export async function validateEpub(
 
     const contents = await file.async("string");
 
-    validateXml(contents, filename, errors);
+    validateXml(
+      contents,
+      filename,
+      allowInvalidXhtml ? warnings : errors
+    );
   }
 
   if (xhtmlFilesChecked === 0) {

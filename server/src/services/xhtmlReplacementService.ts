@@ -74,7 +74,8 @@ function findElementByPath(
 
 export function replaceXhtmlParagraphs(
   originalXhtml: string,
-  replacements: ParagraphReplacement[]
+  replacements: ParagraphReplacement[],
+  allowInvalidXhtml = false
 ): string {
   const originalValidation =
     SyntaxValidator.validate(originalXhtml);
@@ -151,14 +152,25 @@ export function replaceXhtmlParagraphs(
     }
     
     try {
-    SyntaxValidator.validate(
+      const validation = SyntaxValidator.validate(
         `<translation-root>${replacement.translatedHtml}</translation-root>`
-    );
+      );
+
+      if (validation !== true) {
+        throw new Error("XHTML validation failed");
+      }
     } catch (error) {
-    throw new Error(
-        `Block ${replacement.blockId}: invalid translated XHTML`,
-        { cause: error }
-    );
+      if (!allowInvalidXhtml) {
+        throw new Error(
+          `Block ${replacement.blockId}: invalid translated XHTML`,
+          { cause: error }
+        );
+      }
+
+      console.warn(
+        `Block ${replacement.blockId}: exporting invalid translated XHTML`,
+        error
+      );
     }
 
     $(element).html(replacement.translatedHtml);
@@ -166,12 +178,26 @@ export function replaceXhtmlParagraphs(
 
   const result = $.xml();
 
-  const resultValidation =
-    SyntaxValidator.validate(result);
+  try {
+    const resultValidation =
+      SyntaxValidator.validate(result);
 
-  if (resultValidation !== true) {
-    throw new Error(
-      "Reconstructed XHTML failed validation"
+    if (resultValidation !== true) {
+      throw new Error(
+        "Reconstructed XHTML failed validation"
+      );
+    }
+  } catch (error) {
+    if (!allowInvalidXhtml) {
+      throw new Error(
+        "Reconstructed XHTML failed validation",
+        { cause: error }
+      );
+    }
+
+    console.warn(
+      "Exporting reconstructed XHTML with validation errors",
+      error
     );
   }
 

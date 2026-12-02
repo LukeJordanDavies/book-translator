@@ -48,7 +48,18 @@ function isValidSettings(
 }
 
 router.post("/validate", (req, res) => {
-  const { bookId, settings } = req.body ?? {};
+  const {
+    bookId,
+    settings,
+    allowInvalidXhtml = false,
+  } = req.body ?? {};
+
+  if (typeof allowInvalidXhtml !== "boolean") {
+    res.status(400).json({
+      error: "Invalid XHTML override option",
+    });
+    return;
+  }
 
   if (!Number.isSafeInteger(bookId) || bookId <= 0) {
     res.status(400).json({
@@ -67,7 +78,8 @@ router.post("/validate", (req, res) => {
   try {
     const validation = validateBookForExport(
       bookId,
-      settings
+      settings,
+      allowInvalidXhtml
     );
 
     res.json(validation);
@@ -210,7 +222,18 @@ router.post(
 
 
 router.post("/download", async (req, res) => {
-  const { bookId, settings } = req.body ?? {};
+  const {
+    bookId,
+    settings,
+    allowInvalidXhtml = false,
+  } = req.body ?? {};
+
+  if (typeof allowInvalidXhtml !== "boolean") {
+    res.status(400).json({
+      error: "Invalid XHTML override option",
+    });
+    return;
+  }
 
   if (!Number.isSafeInteger(bookId) || bookId <= 0) {
     res.status(400).json({
@@ -227,9 +250,16 @@ router.post("/download", async (req, res) => {
   }
 
   try {
+    if (allowInvalidXhtml) {
+      console.warn(
+        `Exporting book ${bookId} with XHTML validation override enabled.`
+      );
+    }
+
     const epubBuffer = await generateTranslatedEpub(
       bookId,
-      settings
+      settings,
+      allowInvalidXhtml
     );
 
     res.setHeader(

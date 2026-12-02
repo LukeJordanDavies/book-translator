@@ -27,7 +27,8 @@ export interface ExportValidation {
 
 export function validateBookForExport(
   bookId: number,
-  settings: TranslationOptions
+  settings: TranslationOptions,
+  allowInvalidXhtml = false
 ): ExportValidation {
   const epub = getOriginalEpub(bookId);
 
@@ -50,38 +51,53 @@ export function validateBookForExport(
       continue;
     }
 
-    const validation = SyntaxValidator.validate(
-      `<root>${block.translatedHtml}</root>`
-    );
+    try {
+      const validation = SyntaxValidator.validate(
+        `<root>${block.translatedHtml}</root>`
+      );
 
-    if (validation !== true) {
-      throw new Error(
-        `Invalid translated XHTML for block ${block.id}`
+      if (validation !== true) {
+        throw new Error("XHTML validation failed");
+      }
+    } catch (error) {
+      if (!allowInvalidXhtml) {
+        throw new Error(
+          `Invalid translated XHTML for block ${block.id}`,
+          { cause: error }
+        );
+      }
+
+      console.warn(
+        `Ignoring invalid translated XHTML for block ${block.id}`,
+        error
       );
     }
   }
 
   return {
-    ready: blocks.length > 0 &&
+    ready:
+      blocks.length > 0 &&
       missingBlockIds.length === 0,
     total: blocks.length,
-    translated: blocks.length - missingBlockIds.length,
+    translated:
+      blocks.length - missingBlockIds.length,
     missing: missingBlockIds.length,
     missingBlockIds,
   };
 }
 
-
 export async function prepareEpubArchive(
   bookId: number,
-  settings: TranslationOptions
+  settings: TranslationOptions,
+  allowInvalidXhtml = false
 ): Promise<{
   zip: JSZip;
   blocks: ExportBlock[];
 }> {
   const validation = validateBookForExport(
     bookId,
-    settings
+    settings,
+    allowInvalidXhtml
   );
 
   if (!validation.ready) {
@@ -154,10 +170,10 @@ export async function prepareEpubArchive(
   };
 }
 
-
 export async function reconstructEpubXhtml(
   bookId: number,
-  settings: TranslationOptions
+  settings: TranslationOptions,
+  allowInvalidXhtml = false
 ): Promise<{
   zip: JSZip;
   blocks: ExportBlock[];
@@ -166,7 +182,8 @@ export async function reconstructEpubXhtml(
 }> {
   const { zip, blocks } = await prepareEpubArchive(
     bookId,
-    settings
+    settings,
+    allowInvalidXhtml
   );
 
   const blocksByFile = new Map<
@@ -219,7 +236,8 @@ export async function reconstructEpubXhtml(
 
     const translatedXhtml = replaceXhtmlParagraphs(
       originalXhtml,
-      replacements
+      replacements,
+      allowInvalidXhtml
     );
 
     // Modify the in-memory ZIP, not the original
@@ -241,7 +259,8 @@ export async function reconstructEpubXhtml(
 
 export async function generateTranslatedEpub(
   bookId: number,
-  settings: TranslationOptions
+  settings: TranslationOptions,
+  allowInvalidXhtml = false
 ): Promise<Buffer> {
   const {
     zip,
@@ -249,7 +268,8 @@ export async function generateTranslatedEpub(
     replacedParagraphs,
   } = await reconstructEpubXhtml(
     bookId,
-    settings
+    settings,
+    allowInvalidXhtml
   );
 
   if (replacedParagraphs === 0) {
@@ -264,14 +284,16 @@ export async function generateTranslatedEpub(
   const metadataResult = await updateEpubMetadata(
     zip,
     blocks,
-    settings.targetLanguage
+    settings.targetLanguage,
+    allowInvalidXhtml
   );
 
   const documentLanguageResult =
     await updateDocumentLanguages(
       zip,
       blocks,
-      settings.targetLanguage
+      settings.targetLanguage,
+      allowInvalidXhtml
     );
 
   console.log(
@@ -330,7 +352,7 @@ export async function generateTranslatedEpub(
   },
   });
 
-  const validation = await validateEpub(result);
+  const validation = await validateEpub(result, allowInvalidXhtml);
 
   if (!validation.valid) {
     console.error(

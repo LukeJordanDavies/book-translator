@@ -24,15 +24,27 @@ export interface MetadataUpdateResult {
 }
 
 function validateXml(
-  content: string,
-  filename: string
+  xml: string,
+  filename: string,
+  allowInvalidXhtml = false
 ): void {
   try {
-    SyntaxValidator.validate(content);
+    const validation = SyntaxValidator.validate(xml);
+
+    if (validation !== true) {
+      throw new Error("XHTML validation failed");
+    }
   } catch (error) {
-    throw new Error(
-      `Invalid XML in ${filename}`,
-      { cause: error }
+    if (!allowInvalidXhtml) {
+      throw new Error(
+        `Invalid XHTML in ${filename}`,
+        { cause: error }
+      );
+    }
+
+    console.warn(
+      `Ignoring XHTML validation error in ${filename}`,
+      error
     );
   }
 }
@@ -157,7 +169,8 @@ async function updateNavigationXhtml(
   zip: JSZip,
   filename: string,
   headings: Map<string, string | null>,
-  languageCode: string
+  languageCode: string,
+  allowInvalidXhtml = false
 ): Promise<number> {
   const file = zip.file(filename);
 
@@ -169,7 +182,7 @@ async function updateNavigationXhtml(
 
   const original = await file.async("string");
 
-  validateXml(original, filename);
+  validateXml(original, filename, allowInvalidXhtml);
 
   const $ = cheerio.load(original, {
     xmlMode: true,
@@ -258,7 +271,7 @@ async function updateNavigationXhtml(
   if (updated > 0 || languageChanged) {
     const result = $.xml();
 
-    validateXml(result, filename);
+    validateXml(result, filename, allowInvalidXhtml);
 
     zip.file(filename, result);
   }
@@ -339,7 +352,8 @@ async function updateNcx(
 export async function updateEpubMetadata(
   zip: JSZip,
   blocks: ExportBlock[],
-  targetLanguage: string
+  targetLanguage: string,
+  allowInvalidXhtml = false
 ): Promise<MetadataUpdateResult> {
   const languageCode =
     LANGUAGE_CODES[targetLanguage];
@@ -406,8 +420,9 @@ export async function updateEpubMetadata(
       );
     }
 
-    const opfXml =
-      await opfFile.async("string");
+    const opfXml = (
+      await opfFile.async("string")
+    ).replace(/^\uFEFF/, "");
 
     validateXml(opfXml, opfPath);
 
@@ -525,7 +540,8 @@ export async function updateEpubMetadata(
       zip,
       filename,
       headings,
-      languageCode
+      languageCode,
+      allowInvalidXhtml
     );
 
     if (count > 0) {

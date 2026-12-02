@@ -200,6 +200,7 @@ export default function EpubExporter({
             body: JSON.stringify({
               bookId,
               settings,
+              allowInvalidXhtml: true,
             }),
             signal: controller.signal,
           }
@@ -356,13 +357,29 @@ export default function EpubExporter({
     );
   }
 
-  async function downloadEpub() {
+  async function downloadEpub(
+    allowInvalidXhtml = false
+  ) {
     if (
       busy ||
       !status?.ready ||
-      !inspection?.valid
+      (!allowInvalidXhtml && !inspection?.valid)
     ) {
       return;
+    }
+
+    if (allowInvalidXhtml) {
+      const confirmed = window.confirm(
+        "The EPUB will be exported with XHTML validation " +
+        "errors treated as warnings.\n\n" +
+        "Some formatting, chapters or content may not " +
+        "display correctly in your e-reader.\n\n" +
+        "Do you want to continue?"
+      );
+
+      if (!confirmed) {
+        return;
+      }
     }
 
     const startedFor = currentKeyRef.current;
@@ -379,7 +396,11 @@ export default function EpubExporter({
           headers: {
             "Content-Type": "application/json",
           },
-          body: requestBody,
+          body: JSON.stringify({
+            bookId,
+            settings,
+            allowInvalidXhtml,
+          }),
         }
       );
 
@@ -412,11 +433,15 @@ export default function EpubExporter({
 
       downloadBlob(
         blob,
-        `translated-book-${bookId}.epub`
+        allowInvalidXhtml
+          ? `translated-book-${bookId}-unverified.epub`
+          : `translated-book-${bookId}.epub`
       );
 
       setMessage(
-        "Translated EPUB downloaded."
+        allowInvalidXhtml
+          ? "Translated EPUB downloaded with XHTML validation override."
+          : "Translated EPUB downloaded."
       );
     } catch (err) {
       if (
@@ -601,14 +626,26 @@ export default function EpubExporter({
             ? "Preparing download..."
             : "Download translated EPUB"}
         </button>
+
+        {status?.ready && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              void downloadEpub(true);
+            }}
+          >
+            Download EPUB anyway
+          </button>
+        )}
       </div>
 
-      {!inspection?.valid &&
-        status?.ready && (
+      {!inspection?.valid && status?.ready && (
         <p className="epub-export-help">
-          Run the integrity check before
-          downloading. The download button
-          becomes available once it passes.
+          Run the integrity check before performing
+          a normal download. Alternatively, you can
+          download the EPUB with XHTML validation
+          errors treated as warnings.
         </p>
       )}
 

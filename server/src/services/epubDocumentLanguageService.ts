@@ -18,14 +18,26 @@ export interface DocumentLanguageResult {
 
 function validateXml(
   xml: string,
-  filename: string
+  filename: string,
+  allowInvalidXhtml = false
 ): void {
   try {
-    SyntaxValidator.validate(xml);
+    const validation = SyntaxValidator.validate(xml);
+
+    if (validation !== true) {
+      throw new Error("XHTML validation failed");
+    }
   } catch (error) {
-    throw new Error(
-      `Invalid XHTML in ${filename}`,
-      { cause: error }
+    if (!allowInvalidXhtml) {
+      throw new Error(
+        `Invalid XHTML in ${filename}`,
+        { cause: error }
+      );
+    }
+
+    console.warn(
+      `Ignoring XHTML validation error in ${filename}`,
+      error
     );
   }
 }
@@ -33,7 +45,8 @@ function validateXml(
 export async function updateDocumentLanguages(
   zip: JSZip,
   blocks: ExportBlock[],
-  targetLanguage: string
+  targetLanguage: string,
+  allowInvalidXhtml = false
 ): Promise<DocumentLanguageResult> {
   const languageCode =
     LANGUAGE_CODES[targetLanguage];
@@ -67,7 +80,7 @@ export async function updateDocumentLanguages(
 
     const original = await file.async("string");
 
-    validateXml(original, filename);
+    validateXml(original, filename, allowInvalidXhtml);
 
     const $ = cheerio.load(original, {
       xmlMode: true,
@@ -100,7 +113,7 @@ export async function updateDocumentLanguages(
 
     const modified = $.xml();
 
-    validateXml(modified, filename);
+    validateXml(modified, filename, allowInvalidXhtml);
 
     zip.file(filename, modified);
 

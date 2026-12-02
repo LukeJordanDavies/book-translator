@@ -125,3 +125,93 @@ test("detects invalid XHTML", async () => {
     )
   );
 });
+
+test("allows invalid XHTML when override is enabled", async () => {
+  const epub = await createTestEpub({
+    chapterContent:
+      "<html><body><p>Unclosed paragraph</body></html>",
+  });
+
+  const result = await validateEpub(
+    epub,
+    true
+  );
+
+  assert.equal(result.valid, true);
+  assert.equal(result.errors.length, 0);
+
+  assert.ok(
+    result.warnings.some(
+      (warning) => warning.includes("Invalid XML")
+    )
+  );
+});
+
+test("rejects missing resources even with override enabled", async () => {
+  const epub = await createTestEpub({
+    includeChapter: false,
+  });
+
+  const result = await validateEpub(
+    epub,
+    true
+  );
+
+  assert.equal(result.valid, false);
+
+  assert.ok(
+    result.errors.some(
+      (error) =>
+        error.includes("Missing EPUB resource")
+    )
+  );
+});
+
+test("rejects invalid ZIP archives even with override enabled", async () => {
+  const result = await validateEpub(
+    Buffer.from("Not an EPUB"),
+    true
+  );
+
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.length > 0);
+});
+
+test("rejects invalid OPF XML even with override enabled", async () => {
+  const epub = await createTestEpub();
+
+  const zip = await JSZip.loadAsync(epub);
+
+  const originalOpf = await zip
+    .file("OEBPS/content.opf")!
+    .async("string");
+
+  const invalidOpf = originalOpf.replace(
+    "</dc:language>",
+    "</dc:invalid>"
+  );
+
+  zip.file(
+    "OEBPS/content.opf",
+    invalidOpf
+  );
+
+  const invalidEpub = await zip.generateAsync({
+    type: "nodebuffer",
+  });
+
+  const result = await validateEpub(
+    invalidEpub,
+    true
+  );
+
+  assert.equal(result.valid, false);
+
+  assert.ok(
+    result.errors.some(
+      (error) =>
+        error.includes("Invalid XML") &&
+        error.includes("content.opf")
+    )
+  );
+});

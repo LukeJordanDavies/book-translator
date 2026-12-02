@@ -9,13 +9,15 @@ Built with **React, TypeScript, Vite, Node.js, Express, and SQLite**.
 ## Features
 
 - **EPUB import and library:** Extract chapters and text blocks; keep the original EPUB for export.
-- **Flexible translation:** Translate individual passages, chapter batches, or complete books. Choose *Literary* or *Faithful* style, with or without previous-chapter context.
+- **Flexible translation:** Translate individual passages, chapter batches, or complete books. Choose _Literary_ or _Faithful_ style, with or without previous-chapter context.
 - **Six target languages:** English, French, Spanish, German, Italian, and Japanese.
 - **Terminology management:** Add book-specific glossary entries for names, places, and recurring terms; review terminology consistency.
 - **Persistent translation jobs:** Track progress by chapter, pause and resume jobs, and retain completed translations across restarts.
 - **Side-by-side review:** Compare original and translated passages, search and filter, and edit the translated text.
 - **Protected manual corrections:** Preserve manually edited translations when automatic retranslation is attempted; deliberately release protection when appropriate.
-- **Quality review and export checks:** Inspect warnings and confirm readiness before exporting.
+- **Quality review and export checks:** Inspect warnings, validate EPUB integrity, and confirm translation readiness before exporting.
+- **Resilient EPUB export:** Handles UTF-8 Byte Order Marks (BOM) in OPF package files to improve compatibility with existing EPUB books.
+- **Optional XHTML validation override:** Recover completed translations when XHTML syntax validation fails, while retaining critical archive and reference integrity checks.
 - **EPUB fidelity checks:** Preserve XHTML formatting, images, internal links, navigation, notes, and metadata where supported; validate the final EPUB with EPUBCheck.
 - **Responsive workspace:** Library, Translate, Review, Quality, and Export views with keyboard and smaller-screen support.
 
@@ -88,13 +90,41 @@ Open the local URL displayed by Vite (normally **http://localhost:5173**). The V
 
 See [User Guide](docs/USER_GUIDE.md) for details.
 
+## EPUB export and recovery
+
+The application performs several validation checks before
+exporting a translated EPUB:
+
+- Translation completeness.
+- XHTML syntax validation.
+- EPUB package and metadata validation.
+- Resource and reference integrity.
+- Footnote, image and navigation integrity.
+
+If XHTML validation prevents a completed book from being
+exported, the **Download EPUB anyway** option allows XHTML
+syntax errors to be treated as warnings.
+
+Override exports use an `-unverified.epub` filename suffix
+to distinguish them from fully validated exports.
+
+Critical archive, metadata and reference integrity errors
+remain blocking errors.
+
+Export recovery uses translations already saved in the
+local database and does not require additional OpenAI API
+requests.
+
+Unverified EPUB files should be inspected in an EPUB reader
+or editor, such as Calibre, before use.
+
 ## Translation settings
 
-| Setting | Options | Meaning |
-|---|---|---|
-| Target language | English, French, Spanish, German, Italian, Japanese | Output language |
-| Style | Literary, Faithful | Prioritise natural literary prose or closer adherence to source phrasing |
-| Context | Previous chapters, None | Include earlier narrative context, or translate without additional context |
+| Setting         | Options                                             | Meaning                                                                    |
+| --------------- | --------------------------------------------------- | -------------------------------------------------------------------------- |
+| Target language | English, French, Spanish, German, Italian, Japanese | Output language                                                            |
+| Style           | Literary, Faithful                                  | Prioritise natural literary prose or closer adherence to source phrasing   |
+| Context         | Previous chapters, None                             | Include earlier narrative context, or translate without additional context |
 
 Translations are saved separately for each passage and combination of language, style, and context mode.
 
@@ -152,14 +182,14 @@ Read the [Architecture & API guide](docs/ARCHITECTURE.md) to explore the codebas
 
 ## Project documentation
 
-| Document | Contents |
-|---|---|
-| [User Guide](docs/USER_GUIDE.md) | Translating, reviewing, and exporting a book |
-| [Architecture & API](docs/ARCHITECTURE.md) | Components, database, API endpoints, and data flow |
-| [Development & Testing](docs/DEVELOPMENT.md) | Builds, tests, EPUBCheck, backup workflow |
-| [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors and safe recovery steps |
-| [Screenshots](docs/SCREENSHOTS.md) | How to capture non-sensitive project screenshots |
-| [Release Checklist](docs/RELEASE_CHECKLIST.md) | Checks to complete before tagging v1.0 |
+| Document                                       | Contents                                           |
+| ---------------------------------------------- | -------------------------------------------------- |
+| [User Guide](docs/USER_GUIDE.md)               | Translating, reviewing, and exporting a book       |
+| [Architecture & API](docs/ARCHITECTURE.md)     | Components, database, API endpoints, and data flow |
+| [Development & Testing](docs/DEVELOPMENT.md)   | Builds, tests, EPUBCheck, backup workflow          |
+| [Troubleshooting](docs/TROUBLESHOOTING.md)     | Common errors and safe recovery steps              |
+| [Screenshots](docs/SCREENSHOTS.md)             | How to capture non-sensitive project screenshots   |
+| [Release Checklist](docs/RELEASE_CHECKLIST.md) | Checks to complete before tagging v1.0             |
 
 ## License
 

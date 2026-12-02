@@ -11,6 +11,8 @@ import type {
   ExportBlock,
 } from "../database/exportRepository.js";
 
+import { SyntaxValidator } from "fast-xml-validator";
+
 const heading: ExportBlock = {
   id: 1,
   chapterId: 1,
@@ -311,3 +313,46 @@ test("updates navigation language without matching headings", async () => {
   );
 });
 
+test("handles a UTF-8 BOM in the OPF package", async () => {
+  const zip = makeArchive();
+
+  const original = await zip
+    .file("OEBPS/content.opf")!
+    .async("string");
+
+  // Simulate an EPUB containing a UTF-8 BOM.
+  zip.file(
+    "OEBPS/content.opf",
+    "\uFEFF" + original
+  );
+
+  const result = await updateEpubMetadata(
+    zip,
+    [heading],
+    "French"
+  );
+
+  const xml = await zip
+    .file("OEBPS/content.opf")!
+    .async("string");
+
+  assert.ok(!xml.startsWith("\uFEFF"));
+  assert.ok(!xml.startsWith("&#xfeff;"));
+
+  assert.equal(
+    SyntaxValidator.validate(xml),
+    true
+  );
+
+  const $ = cheerio.load(xml, {
+    xmlMode: true,
+  });
+
+  assert.equal(
+    $("dc\\:language").first().text(),
+    "fr"
+  );
+
+  assert.equal(result.languageCode, "fr");
+  assert.equal(result.packageFilesUpdated, 1);
+});

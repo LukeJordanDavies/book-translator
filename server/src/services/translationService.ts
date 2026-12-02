@@ -339,8 +339,8 @@ export async function translateFormattedText(
     // Translate and retry if the model returns
     // empty text or damaged formatting markers.
     const translated = await retryTranslationOutput(
-      () =>
-        translateText({
+      async () => {
+        const output = await translateText({
           text: segment.text,
           settings,
           previousContext:
@@ -349,12 +349,37 @@ export async function translateFormattedText(
               : undefined,
           glossaryEntries: relevantGlossaryEntries,
           chapterContext,
-        }),
+        });
+
+        const markerPattern =
+          /\[\[(OPEN|CLOSE|SELF)_\d+\]\]/g;
+
+        console.log("\n===== FORMATTING DEBUG =====");
+
+        console.log("Book ID:", bookId);
+        console.log("Original HTML:", html);
+        console.log("Prepared segment:", segment.text);
+        console.log("Translated segment:", output);
+        console.log("Expected tags:", expectedTags);
+
+        console.log(
+          "Original markers:",
+          segment.text.match(markerPattern) ?? []
+        );
+
+        console.log(
+          "Returned markers:",
+          output.match(markerPattern) ?? []
+        );
+
+        console.log("============================\n");
+
+        return output;
+      },
       expectedTags,
       {
         maxAttempts: 2,
         baseDelayMs: 1000,
-
         onRetry: (attempt, error) => {
           console.warn(
             `Retrying invalid translation output ` +

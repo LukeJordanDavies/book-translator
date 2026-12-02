@@ -150,3 +150,53 @@ test("replaces a heading and preserves its attributes", () => {
   );
 });
 
+test("allows malformed translated XHTML with override enabled", () => {
+  const result = replaceXhtmlParagraphs(
+    originalXhtml,
+    [
+      {
+        blockId: 2,
+        elementPath: "html[1]/body[1]/div[1]/p[2]",
+        originalHtml: 'He said, <em>"Hello."</em>',
+        translatedHtml: "<em>Bonjour.",
+      },
+    ],
+    true
+  );
+
+  const $ = cheerio.load(result, {
+    xmlMode: true,
+  });
+
+  assert.equal(
+    $("p").eq(0).text(),
+    "First paragraph."
+  );
+
+  assert.equal(
+    $("p").eq(1).text(),
+    "Bonjour."
+  );
+
+  assert.equal(
+    $("p").eq(1).find("em").text(),
+    "Bonjour."
+  );
+});
+
+test("rejects mismatched original text even with override enabled", () => {
+  assert.throws(() => {
+    replaceXhtmlParagraphs(
+      originalXhtml,
+      [
+        {
+          blockId: 2,
+          elementPath: "html[1]/body[1]/div[1]/p[2]",
+          originalHtml: "Incorrect original text.",
+          translatedHtml: "Bonjour.",
+        },
+      ],
+      true
+    );
+  }, /does not match/);
+});
