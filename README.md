@@ -20,6 +20,7 @@ Built with **React, TypeScript, Vite, Node.js, Express, and SQLite**.
 - **Optional XHTML validation override:** Recover completed translations when XHTML syntax validation fails, while retaining critical archive and reference integrity checks.
 - **EPUB fidelity checks:** Preserve XHTML formatting, images, internal links, navigation, notes, and metadata where supported; validate the final EPUB with EPUBCheck.
 - **Responsive workspace:** Library, Translate, Review, Quality, and Export views with keyboard and smaller-screen support.
+- **Automatic legacy hyperlink repair:** Detects and repairs broken Word document hyperlinks inherited from original EPUBs when a unique destination anchor can be identified. Ambiguous references remain unresolved, and existing integrity checks are preserved.
 
 Some EPUBs use unusual markup or structures. Always inspect the output in an EPUB reader; automated validation does not guarantee literary or visual quality.
 

@@ -16,6 +16,7 @@ import type {TranslationOptions,} from "./translationService.js";
 import {updateEpubMetadata,} from "./epubMetadataService.js";
 import {updateDocumentLanguages,} from "./epubDocumentLanguageService.js";
 import {assertEpubReferences,} from "./epubReferenceValidationService.js";
+import {repairLegacyReferences,} from "./epubReferenceRepairService.js";
 
 export interface ExportValidation {
   ready: boolean;
@@ -278,6 +279,14 @@ export async function generateTranslatedEpub(
     );
   }
 
+  const originalEpub = getOriginalEpub(
+    bookId
+  );
+
+  if (!originalEpub) {
+    throw new Error("BOOK_NOT_FOUND");
+  }
+
   // Update language metadata and navigation labels
   // after reconstructing XHTML, but before
   // packaging the final EPUB ZIP.
@@ -308,6 +317,44 @@ export async function generateTranslatedEpub(
   console.log(
     `Navigation labels translated: ${metadataResult.navigationLabelsUpdated}`
   );
+
+    // Load the original EPUB for reference comparison.
+  const originalZip = await JSZip.loadAsync(
+    originalEpub
+  );
+
+  // Repair inherited legacy hyperlinks.
+  const referenceRepairResult =
+    await repairLegacyReferences(
+      originalZip,
+      zip
+    );
+
+  console.log(
+    `Legacy references repaired: ` +
+    `${referenceRepairResult.repaired.length}`
+  );
+
+  console.log(
+    `Unresolved legacy references: ` +
+    `${referenceRepairResult.unresolved.length}`
+  );
+
+  for (const repair of referenceRepairResult.repaired) {
+    console.log(
+      `Repaired reference in ${repair.sourceFile}:\n` +
+      `  Original: ${repair.originalReference}\n` +
+      `  Repaired: ${repair.repairedReference}`
+    );
+  }
+
+  for (const reference of referenceRepairResult.unresolved) {
+    console.warn(
+      `Unresolved reference in ${reference.sourceFile}:\n` +
+      `  Reference: ${reference.originalReference}\n` +
+      `  Reason: ${reference.reason}`
+    );
+  }
 
   // The EPUB specification requires the mimetype
   // file to be the first ZIP entry, uncompressed.
@@ -377,14 +424,6 @@ export async function generateTranslatedEpub(
     `EPUB validated: ${validation.filesChecked} files, ` +
     `${validation.xhtmlFilesChecked} XHTML files`
   );
-
-  const originalEpub = getOriginalEpub(
-    bookId
-  );
-
-  if (!originalEpub) {
-    throw new Error("BOOK_NOT_FOUND");
-  }
 
   await assertEpubReferences(
     result,
